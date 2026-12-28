@@ -4,11 +4,9 @@ import db from '../../../lib/server/db';
 import { createOpaqueToken, hashToken, verifyPassword } from '../../../lib/server/auth';
 import { sendMagicLink } from '../../../lib/server/mailer';
 import { logger } from '../../../lib/server/logger';
+import { getSettings } from '../../../lib/server/settings';
 
 export const prerender = process.env.GITHUB_PAGES === 'true';
-
-const RATE_WINDOW_SECONDS = 15 * 60;
-const MAX_IP_ATTEMPTS = 20;
 
 function hashClientAddress(address: string): string {
   const secret = process.env.SESSION_SECRET;
@@ -22,6 +20,10 @@ export const POST: APIRoute = async ({ request, url, locals, clientAddress }) =>
   let magicTokenId: string | null = null;
 
   try {
+    const settings = getSettings();
+    const rateWindowSeconds = settings['security.ip_rate_window_minutes'] * 60;
+    const maxIpAttempts = settings['security.ip_rate_limit'];
+    const magicLinkTtlSeconds = settings['security.magic_link_ttl_minutes'] * 60;
     const now = Math.floor(Date.now() / 1000);
     const ipHash = hashClientAddress(clientAddress);
     const rate = db.prepare(`
@@ -38,13 +40,13 @@ export const POST: APIRoute = async ({ request, url, locals, clientAddress }) =>
         END,
         updated_at = excluded.updated_at
       RETURNING attempts
-    `).get(ipHash, now, now, RATE_WINDOW_SECONDS, RATE_WINDOW_SECONDS) as { attempts: number };
+    `).get(ipHash, now, now, rateWindowSeconds, rateWindowSeconds) as { attempts: number };
 
-    if (rate.attempts > MAX_IP_ATTEMPTS) {
+    if (rate.attempts > maxIpAttempts) {
       logger.warn('auth.request_link.ip_rate_limited', { requestId: locals.requestId });
       return Response.json(
         { ok: false, message: 'Too many sign-in attempts. Please try again in 15 minutes.' },
-        { status: 429, headers: { 'Retry-After': String(RATE_WINDOW_SECONDS) } }
+        { status: 429, headers: { 'Retry-After': String(rateWindowSeconds) } }
       );
     }
 
@@ -62,15 +64,15 @@ export const POST: APIRoute = async ({ request, url, locals, clientAddress }) =>
     }
 
     const recent = db.prepare('SELECT COUNT(*) AS count FROM magic_login_tokens WHERE user_id = ? AND created_at > ?')
-      .get(user.id, now - RATE_WINDOW_SECONDS) as { count: number };
-    if (recent.count >= 5) {
+      .get(user.id, now - rateWindowSeconds) as { count: number };
+    if (recent.count >= settings['security.user_magic_link_limit']) {
       return Response.json({ ok: false, message: 'Too many requests. Please try again later.' }, { status: 429 });
     }
 
     const token = createOpaqueToken();
     magicTokenId = randomUUID();
     db.prepare('INSERT INTO magic_login_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(magicTokenId, user.id, hashToken(token), now + RATE_WINDOW_SECONDS, now);
+      .run(magicTokenId, user.id, hashToken(token), now + magicLinkTtlSeconds, now);
     const link = new URL(`${import.meta.env.BASE_URL}api/auth/verify-link`, url.origin);
     link.searchParams.set('token', token);
     await sendMagicLink(email, link.toString());
