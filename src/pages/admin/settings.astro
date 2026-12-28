@@ -91,6 +91,7 @@ const auditRows = db.prepare(`
           <label>Provider<select name="ai.provider"><option value="openai-compatible" selected={settings['ai.provider'] === 'openai-compatible'}>OpenAI-compatible</option><option value="openrouter" selected={String(settings['ai.provider']) === 'openrouter'}>OpenRouter</option></select></label>
           <label>Model<input name="ai.model" value={settings['ai.model']} maxlength="80" required /></label>
           <label>Maximum output tokens<input type="number" name="ai.max_output_tokens" value={settings['ai.max_output_tokens']} min="256" max="16000" /></label>
+          <label>AI requests per customer per day<input type="number" name="ai.requests_per_day" value={settings['ai.requests_per_day']} min="1" max="200" /></label>
         </div>
         <p class="hint">The API key is configured separately as AI_API_KEY in the Node.js hosting environment.</p>
       </section>
