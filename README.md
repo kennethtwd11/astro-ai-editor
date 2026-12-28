@@ -20,7 +20,7 @@ A separate customer portal for AI-assisted Astro website editing. Customer proje
 - Structured JSON logs with request IDs and a live database health endpoint.
 - Automated authentication, project-file, and settings tests plus a dependency audit in GitHub Actions.
 
-Existing-site import, isolated visual preview builds, rollback UI, and publishing to live websites are not implemented yet. Approved AI changes affect only the isolated draft. Do not connect this portal to a live customer website or enable publishing until sandboxed builds, rollback, and approval-gated publishing are built and tested.
+Existing-site import, isolated visual preview builds, and publishing to live websites are not implemented yet. Approved changes can be rolled back while the file still matches the approved proposal. Approved AI changes affect only the isolated draft. Do not connect this portal to a live customer website or enable publishing until sandboxed builds, rollback, and approval-gated publishing are built and tested.
 
 ## Local development
 
