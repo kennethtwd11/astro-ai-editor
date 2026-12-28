@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep, isAbsolute } from 'node:path';
 import db from '../../../lib/server/db';
 import { getSessionUser, SESSION_COOKIE } from '../../../lib/server/session';
@@ -46,6 +46,46 @@ export const POST: APIRoute = async ({ request, cookies, url, locals }) => {
 
     await mkdir(resolve(root, user.id), { recursive: true });
     await mkdir(workspacePath, { recursive: false });
+    await mkdir(resolve(workspacePath, 'src/pages'), { recursive: true });
+    await mkdir(resolve(workspacePath, 'src/styles'), { recursive: true });
+    await writeFile(resolve(workspacePath, 'package.json'), JSON.stringify({
+      name: `customer-site-${id.slice(0, 8)}`,
+      type: 'module',
+      version: '1.0.0',
+      private: true,
+      scripts: { dev: 'astro dev', build: 'astro build', preview: 'astro preview' },
+      dependencies: { astro: '^5.0.0' }
+    }, null, 2) + '\\n', { flag: 'wx' });
+    await writeFile(resolve(workspacePath, 'astro.config.mjs'),
+      "import { defineConfig } from 'astro/config';\\nexport default defineConfig({ output: 'static' });\\n",
+      { flag: 'wx' });
+    await writeFile(resolve(workspacePath, 'src/pages/index.astro'),
+      `---
+import '../styles/global.css';
+---
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="A new website project." />
+    <title>${title}</title>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">NEW WEBSITE PROJECT</p>
+      <h1>${title}</h1>
+      <p>Your new Astro website workspace is ready.</p>
+    </main>
+  </body>
+</html>
+`,
+      { flag: 'wx' });
+    await writeFile(resolve(workspacePath, 'src/styles/global.css'),
+      ":root{font-family:system-ui,sans-serif;color:#17251d;background:#f4f7f4}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}main{max-width:720px}h1{font-size:clamp(2.5rem,7vw,5rem);letter-spacing:-.05em;margin:.5rem 0}.eyebrow{font-size:.75rem;letter-spacing:.14em;color:#28744d;font-weight:700}p{color:#607066;line-height:1.7}",
+      { flag: 'wx' });
+    await writeFile(resolve(workspacePath, 'README.md'),
+      `# ${title}\\n\\nCustomer website project created in Astro AI Editor.\\n\\nThis workspace is isolated from the live website. Do not publish files until preview and approval safeguards are enabled.\\n`,
+      { flag: 'wx' });
     const now = Math.floor(Date.now() / 1000);
     const createProject = db.transaction(() => {
       const current = db.prepare("SELECT COUNT(*) AS count FROM drafts WHERE user_id = ? AND status != 'archived'")
