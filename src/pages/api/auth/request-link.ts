@@ -8,6 +8,10 @@ import { getSettings } from '../../../lib/server/settings';
 
 export const prerender = process.env.GITHUB_PAGES === 'true';
 
+// A fixed dummy hash keeps the password-verification cost similar for unknown
+// email addresses, reducing account-enumeration through response timing.
+const DUMMY_PASSWORD_HASH = 'scrypt$8f4d2a6c9b1e7350c4a8d2e6f1039b7c$594e0a6d8dd0404cb8df4a94495150ecd2da6ce8e7cef8117b0f6cbff4ca9fc86ae4a0a0c41fbc1d527cb09ae42e5b2bfeaf3291719dc11239a858354c1afb0a';
+
 function hashClientAddress(address: string): string {
   const secret = process.env.SESSION_SECRET;
   if (!secret || secret.length < 32) {
@@ -50,7 +54,17 @@ export const POST: APIRoute = async ({ request, url, locals, clientAddress }) =>
       );
     }
 
-    const body = await request.json();
+    if (Number(request.headers.get('content-length') ?? 0) > 10000) {
+      return Response.json({ ok: false, message: 'Request is too large.' }, { status: 413 });
+    }
+    let body: Record<string, unknown>;
+    try {
+      const rawBody = await request.text();
+      if (rawBody.length > 10000) return Response.json({ ok: false, message: 'Request is too large.' }, { status: 413 });
+      body = JSON.parse(rawBody) as Record<string, unknown>;
+    } catch {
+      return Response.json({ ok: false, message: 'Invalid request body.' }, { status: 400 });
+    }
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
     if (!email || email.length > 254 || !password || password.length > 1024) {
@@ -59,7 +73,8 @@ export const POST: APIRoute = async ({ request, url, locals, clientAddress }) =>
 
     const user = db.prepare('SELECT id, password_hash FROM users WHERE email = ?').get(email) as
       { id: string; password_hash: string } | undefined;
-    if (!user || !(await verifyPassword(password, user.password_hash))) {
+    const passwordValid = await verifyPassword(password, user?.password_hash ?? DUMMY_PASSWORD_HASH);
+    if (!user || !passwordValid) {
       return Response.json({ ok: false, message: 'Email or password is incorrect.' }, { status: 401 });
     }
 
