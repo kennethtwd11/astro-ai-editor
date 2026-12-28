@@ -37,7 +37,7 @@ test('saves allowed settings and records an audit entry', () => {
 
   const audit = db.prepare('SELECT setting_key, previous_value, new_value, updated_by FROM settings_audit ORDER BY setting_key').all() as
     { setting_key: string; previous_value: string | null; new_value: string; updated_by: string }[];
-  assert.equal(audit.length, 2);
+  assert.equal(audit.length, 3);
   assert.ok(audit.every((row) => row.updated_by === 'admin-test-id'));
 });
 
