@@ -1,5 +1,6 @@
 ---
-const appName = 'Astro AI Editor';
+import { getSettings } from '../lib/server/settings';
+const appName = getSettings()['general.app_name'];
 ---
 
 <html lang="en">
