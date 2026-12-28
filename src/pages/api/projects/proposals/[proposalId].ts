@@ -5,6 +5,7 @@ import { readEditableProjectFiles, resolveWorkspace, writeApprovedProjectFile } 
 import { logger } from '../../../../lib/server/logger';
 
 export const prerender = process.env.GITHUB_PAGES === 'true';
+export function getStaticPaths() { return []; }
 
 export const POST: APIRoute = async ({ request, cookies, params, url, locals }) => {
   const user = getSessionUser(cookies.get(SESSION_COOKIE)?.value);
