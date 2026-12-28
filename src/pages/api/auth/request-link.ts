@@ -45,7 +45,7 @@ export const POST: APIRoute = async ({ request, url, locals, clientAddress }) =>
     if (rate.attempts > maxIpAttempts) {
       logger.warn('auth.request_link.ip_rate_limited', { requestId: locals.requestId });
       return Response.json(
-        { ok: false, message: 'Too many sign-in attempts. Please try again in 15 minutes.' },
+        { ok: false, message: 'Too many sign-in attempts. Please try again later.' },
         { status: 429, headers: { 'Retry-After': String(rateWindowSeconds) } }
       );
     }
