@@ -33,6 +33,9 @@ jobs:
       - name: Run automated tests
         run: npm run test
 
+      - name: Verify SQLite backup command
+        run: npm run backup
+
       - name: Check Astro and TypeScript
         run: npm run check
 
