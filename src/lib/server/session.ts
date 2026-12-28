@@ -20,7 +20,7 @@ export function getSessionUser(token: string | undefined): { id: string; email: 
     SELECT users.id, users.email, users.role FROM sessions
     JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ? AND sessions.expires_at > ?
-  `).get(hashToken(token), now) as { id: string; email: string } | undefined;
+  `).get(hashToken(token), now) as { id: string; email: string; role: 'admin' | 'customer' } | undefined;
   return row ?? null;
 }
 
