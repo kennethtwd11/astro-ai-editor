@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { lstat, rm } from 'node:fs/promises';
 import db from '../../../lib/server/db';
 import { getSessionUser, SESSION_COOKIE } from '../../../lib/server/session';
-import { resolveWorkspace } from '../../../lib/server/project-files';
+import { resolveSafeWorkspaceDirectory } from '../../../lib/server/project-files';
 import { logger } from '../../../lib/server/logger';
 
 export const prerender = process.env.GITHUB_PAGES === 'true';
@@ -25,9 +25,7 @@ export const DELETE: APIRoute = async ({ request, cookies, params, url, locals }
   if (claimed.changes !== 1) return Response.json({ ok: false, message: 'Project is already being archived.' }, { status: 409 });
 
   try {
-    const workspace = resolveWorkspace(project.workspace_path);
-    const info = await lstat(workspace);
-    if (info.isSymbolicLink() || !info.isDirectory()) throw new Error('Workspace is not a safe directory.');
+    const workspace = await resolveSafeWorkspaceDirectory(project.workspace_path);
     await rm(workspace, { recursive: true, force: true });
     db.prepare("UPDATE drafts SET workspace_path = '' WHERE id = ? AND user_id = ? AND status = 'archived'")
       .run(project.id, user.id);
