@@ -17,7 +17,7 @@ const appName = 'Astro AI Editor';
         Make website updates in a safe draft, review the preview, and publish only
         after approval.
       </p>
-      <a class="login" href="/login">Customer login</a>
+      <a class="login" href={`${import.meta.env.BASE_URL}login/`}>Customer login</a>
       <p class="status">Portal foundation is running.</p>
     </main>
   </body>
