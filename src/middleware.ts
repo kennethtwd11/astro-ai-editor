@@ -16,19 +16,25 @@ export const onRequest = defineMiddleware(async (context, next) => {
   });
 
   try {
-    const response = await next();
-    response.headers.set('X-Content-Type-Options', 'nosniff');
-    response.headers.set('X-Frame-Options', 'DENY');
-    response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
-    response.headers.set(
+    const originalResponse = await next();
+    const headers = new Headers(originalResponse.headers);
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('X-Frame-Options', 'DENY');
+    if (!headers.has('Referrer-Policy')) headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+    headers.set(
       'Content-Security-Policy',
       "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data: https:"
     );
     if (context.url.pathname.startsWith('/api/') || context.url.pathname.startsWith('/dashboard') || context.url.pathname.startsWith('/admin')) {
-      response.headers.set('Cache-Control', 'private, no-store');
+      headers.set('Cache-Control', 'private, no-store');
     }
+    const response = new Response(originalResponse.body, {
+      status: originalResponse.status,
+      statusText: originalResponse.statusText,
+      headers
+    });
     logger.info('http.request.completed', {
       requestId,
       method: context.request.method,
