@@ -34,9 +34,19 @@ export function resolveEditablePath(workspacePath: string, filePath: string): st
 
 async function assertSafeFilePath(workspacePath: string, filePath: string): Promise<string> {
   const workspace = resolveWorkspace(workspacePath);
-  const workspaceInfo = await lstat(workspace);
-  if (workspaceInfo.isSymbolicLink() || !workspaceInfo.isDirectory()) {
-    throw new Error('Project workspace is not a safe directory.');
+  const root = resolve(process.env.DRAFTS_ROOT ?? './storage/drafts');
+  const rootInfo = await lstat(root);
+  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) {
+    throw new Error('Drafts root is not a safe directory.');
+  }
+  const workspaceRel = relative(root, workspace);
+  let currentDirectory = root;
+  for (const segment of workspaceRel.split(sep)) {
+    currentDirectory = resolve(currentDirectory, segment);
+    const info = await lstat(currentDirectory);
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      throw new Error('Project workspace contains an unsafe directory.');
+    }
   }
   const target = resolveEditablePath(workspace, filePath);
   const rel = relative(workspace, target);
