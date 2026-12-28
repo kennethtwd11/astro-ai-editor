@@ -14,11 +14,11 @@ export function createSession(userId: string): { token: string; expiresAt: numbe
   return { token, expiresAt };
 }
 
-export function getSessionUser(token: string | undefined): { id: string; email: string } | null {
+export function getSessionUser(token: string | undefined): { id: string; email: string; role: 'admin' | 'customer' } | null {
   if (!token) return null;
   const now = Math.floor(Date.now() / 1000);
   const row = db.prepare(`
-    SELECT users.id, users.email FROM sessions
+    SELECT users.id, users.email, users.role FROM sessions
     JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ? AND sessions.expires_at > ?
   `).get(hashToken(token), now) as { id: string; email: string } | undefined;
