@@ -23,10 +23,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (!headers.has('Referrer-Policy')) headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     headers.set('Cross-Origin-Opener-Policy', 'same-origin');
-    headers.set(
-      'Content-Security-Policy',
-      "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data: https:"
-    );
+    if (import.meta.env.PROD) {
+      headers.set(
+        'Content-Security-Policy',
+        "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data: https:"
+      );
+    }
     if (context.url.pathname.startsWith('/api/') || context.url.pathname.startsWith('/dashboard') || context.url.pathname.startsWith('/admin')) {
       headers.set('Cache-Control', 'private, no-store');
     }
