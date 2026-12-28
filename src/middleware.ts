@@ -31,7 +31,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
       method: context.request.method,
       path: context.url.pathname,
       durationMs: Date.now() - startedAt,
-      error: error instanceof Error ? error.message : 'Unknown error'
+      errorType: error instanceof Error ? error.name : 'UnknownError'
     });
     throw error;
   }
