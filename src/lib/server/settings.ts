@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import db from './db';
+import { hasStoredSecret } from './secrets';
 
 export const SETTING_DEFAULTS = {
   'general.app_name': 'Astro AI Editor',
@@ -12,6 +13,7 @@ export const SETTING_DEFAULTS = {
   'projects.draft_retention_days': 7,
   'ai.provider': 'openrouter',
   'ai.model': 'openai/gpt-5.4-mini',
+  'ai.base_url': '',
   'ai.max_output_tokens': 4000,
   'ai.requests_per_day': 30
 } as const;
@@ -59,9 +61,18 @@ export function updateSettings(values: Record<string, unknown>, userId: string):
         if (range && (value < range[0] || value > range[1])) throw new Error(`Value for ${key} must be between ${range[0]} and ${range[1]}`);
         normalized = String(value);
       } else {
-        if (typeof value !== 'string' || value.trim().length < 1 || value.length > 80) throw new Error(`Invalid value for ${key}`);
-        if (key === 'ai.provider' && !['openai-compatible', 'openrouter'].includes(value)) throw new Error('Unsupported AI provider.');
-        normalized = value.trim();
+        if (typeof value !== 'string' || value.length > (key === 'ai.base_url' ? 300 : 80)) throw new Error(`Invalid value for ${key}`);
+        const trimmed = value.trim();
+        if (key !== 'ai.base_url' && trimmed.length < 1) throw new Error(`Invalid value for ${key}`);
+        if (key === 'ai.provider' && !['openai-compatible', 'openrouter'].includes(trimmed)) throw new Error('Unsupported AI provider.');
+        if (key === 'ai.base_url' && trimmed) {
+          const parsed = new URL(trimmed);
+          if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) {
+            throw new Error('AI base URL must use HTTPS unless it points to localhost.');
+          }
+          if (parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error('AI base URL cannot contain credentials, query parameters, or fragments.');
+        }
+        normalized = trimmed;
       }
       const previous = db.prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
         .get(key) as { setting_value: string } | undefined;
@@ -81,7 +92,8 @@ export function getEnvironmentStatus() {
   return {
     sessionSecret: Boolean(process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32),
     smtp: Boolean(process.env.SMTP_HOST && process.env.SMTP_PORT && process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.SMTP_FROM),
-    aiApiKey: Boolean(process.env.AI_API_KEY),
-    appUrl: Boolean(process.env.APP_URL)
+    aiApiKey: hasStoredSecret('ai.api_key') || Boolean(process.env.AI_API_KEY),
+    appUrl: Boolean(process.env.APP_URL),
+    githubApp: Boolean(process.env.GITHUB_APP_ID && process.env.GITHUB_APP_PRIVATE_KEY)
   };
 }
