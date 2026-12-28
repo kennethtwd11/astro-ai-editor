@@ -1,22 +1,25 @@
 import type { APIRoute } from 'astro';
+import db from '../../lib/server/db';
+import { logger } from '../../lib/server/logger';
 
-// Export as a static JSON file for the GitHub Pages preview.
-// The production Node deployment can still serve this endpoint.
-export const prerender = true;
+// GitHub Pages gets a static preview file. Node hosting gets a live DB check.
+export const prerender = process.env.GITHUB_PAGES === 'true';
 
-export const GET: APIRoute = () => {
-  return new Response(
-    JSON.stringify({
-      ok: true,
-      service: 'astro-ai-editor',
-      status: 'running'
-    }),
-    {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'no-store'
-      }
-    }
-  );
+export const GET: APIRoute = ({ locals }) => {
+  try {
+    db.prepare('SELECT 1').get();
+    return Response.json(
+      { ok: true, service: 'astro-ai-editor', status: 'running', checks: { database: 'ok' } },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } }
+    );
+  } catch (error) {
+    logger.error('health.database_check_failed', {
+      requestId: locals.requestId,
+      errorType: error instanceof Error ? error.name : 'UnknownError'
+    });
+    return Response.json(
+      { ok: false, service: 'astro-ai-editor', status: 'degraded', checks: { database: 'failed' } },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } }
+    );
+  }
 };
