@@ -11,13 +11,16 @@ A separate customer portal for AI-assisted Astro website editing. Customer proje
 - Password hashing with Node.js scrypt.
 - One-time email sign-in links with explicit confirmation before token consumption.
 - IP and per-account sign-in rate limits.
-- Configurable session duration, magic-link expiry, project limits, draft retention, AI provider defaults, and application name.
+- Configurable session duration, magic-link expiry, project limits, draft retention, AI provider/model, daily AI quota, and application name.
 - Administrator dashboard for settings and customer account creation.
-- Customer dashboard for creating isolated Astro starter projects.
+- Customer dashboard for creating, opening, and archiving isolated Astro starter projects.
+- OpenRouter and OpenAI-compatible AI proposal generation, with a configurable model and daily per-customer request limit.
+- AI changes are restricted to the homepage Astro file and global CSS. Each change is stored as a proposal and requires customer approval before it is applied to the draft workspace.
+- File-path allowlists, workspace containment checks, symlink checks, and atomic replacement for approved draft files.
 - Structured JSON logs with request IDs and a live database health endpoint.
-- Automated settings tests and dependency audit in GitHub Actions.
+- Automated authentication, project-file, and settings tests plus a dependency audit in GitHub Actions.
 
-The AI provider execution, AI file editing, existing-site import, isolated preview builder, and approval-gated publishing are not implemented yet. Do not connect this portal to a live customer website or enable publishing until those controls are built and tested.
+Existing-site import, isolated visual preview builds, rollback UI, and publishing to live websites are not implemented yet. Approved AI changes affect only the isolated draft. Do not connect this portal to a live customer website or enable publishing until sandboxed builds, rollback, and approval-gated publishing are built and tested.
 
 ## Local development
 
@@ -59,7 +62,8 @@ Required:
 Optional:
 
 - LOG_LEVEL: debug, info, warn, or error.
-- AI_API_KEY: reserved for the AI provider integration, which is not enabled yet.
+- AI_API_KEY: required to enable AI proposals.
+- AI_BASE_URL: optional OpenAI-compatible API base URL. The default provider is OpenRouter; change the provider in System settings if using this base URL.
 - INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD: first-run bootstrap only.
 
 Generate a session secret with:
@@ -68,7 +72,7 @@ Generate a session secret with:
 node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
 ~~~
 
-The application loads .env automatically for start, create-admin, and prune-drafts using Node's --env-file-if-exists option. Hosting-panel environment variables can also be used.
+The application loads .env automatically for dev, start, create-admin, and prune-drafts using Node's --env-file-if-exists option. Hosting-panel environment variables can also be used.
 
 ## Production build and start
 
