@@ -116,3 +116,10 @@ const userColumns = db.pragma('table_info(users)') as { name: string }[];
 if (!userColumns.some((column) => column.name === 'role')) {
   db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'customer'");
 }
+
+
+// Additive proposal rollback metadata for existing SQLite databases.
+const proposalColumns = db.pragma('table_info(file_change_proposals)') as { name: string }[];
+if (!proposalColumns.some((column) => column.name === 'rolled_back_at')) {
+  db.exec('ALTER TABLE file_change_proposals ADD COLUMN rolled_back_at INTEGER');
+}
