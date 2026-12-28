@@ -1,0 +1,39 @@
+---
+const appName = 'Astro AI Editor';
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="AI-assisted website editing portal" />
+    <title>{appName}</title>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Website workspace</p>
+      <h1>{appName}</h1>
+      <p class="intro">
+        Make website updates in a safe draft, review the preview, and publish only
+        after approval.
+      </p>
+      <a class="login" href="/login">Customer login</a>
+      <p class="status">Portal foundation is running.</p>
+    </main>
+  </body>
+</html>
+
+<style>
+  :global(*) { box-sizing: border-box; }
+  :global(body) {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    padding: 2rem; background: #f5f7f5; color: #17231d;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  }
+  main { width: min(100%, 680px); }
+  .eyebrow { color: #26734d; font-size: .78rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+  h1 { margin: .5rem 0 1rem; font-size: clamp(2.5rem, 7vw, 4.5rem); letter-spacing: -.06em; }
+  .intro { max-width: 540px; color: #53645a; font-size: 1.15rem; line-height: 1.7; }
+  .login { display: inline-block; margin-top: 1.5rem; padding: .85rem 1.2rem; border-radius: .65rem; background: #176b43; color: white; text-decoration: none; font-weight: 650; }
+  .status { margin-top: 2rem; color: #758278; font-size: .9rem; }
+</style>
