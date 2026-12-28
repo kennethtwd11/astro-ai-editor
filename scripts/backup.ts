@@ -1,5 +1,5 @@
 import { cp, lstat, mkdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve, sep, join } from 'node:path';
+import { isAbsolute, relative, resolve, sep, join } from 'node:path';
 import db from '../src/lib/server/db';
 import { logger } from '../src/lib/server/logger';
 
