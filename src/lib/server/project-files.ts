@@ -32,7 +32,7 @@ export function resolveEditablePath(workspacePath: string, filePath: string): st
   return target;
 }
 
-async function assertSafeFilePath(workspacePath: string, filePath: string): Promise<string> {
+export async function resolveSafeWorkspaceDirectory(workspacePath: string): Promise<string> {
   const workspace = resolveWorkspace(workspacePath);
   const root = resolve(process.env.DRAFTS_ROOT ?? './storage/drafts');
   const rootInfo = await lstat(root);
@@ -48,6 +48,11 @@ async function assertSafeFilePath(workspacePath: string, filePath: string): Prom
       throw new Error('Project workspace contains an unsafe directory.');
     }
   }
+  return workspace;
+}
+
+async function assertSafeFilePath(workspacePath: string, filePath: string): Promise<string> {
+  const workspace = await resolveSafeWorkspaceDirectory(workspacePath);
   const target = resolveEditablePath(workspace, filePath);
   const rel = relative(workspace, target);
   const segments = rel.split(sep);
