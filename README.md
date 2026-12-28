@@ -28,7 +28,7 @@ Requires Node.js 22.23.4 or later and a working native build environment for bet
 
 ~~~bash
 cp .env.example .env
-npm install
+npm ci
 npm run dev
 ~~~
 
@@ -78,7 +78,7 @@ The application loads .env automatically for dev, start, create-admin, and prune
 ## Production build and start
 
 ~~~bash
-npm install
+npm ci
 npm run test
 npm run check
 npm audit
