@@ -12,7 +12,10 @@ A separate customer portal for AI-assisted Astro website editing. Customer proje
 - One-time email sign-in links with explicit confirmation before token consumption.
 - IP and per-account sign-in rate limits.
 - Configurable session duration, magic-link expiry, project limits, draft retention, AI provider/model, daily AI quota, and application name.
-- Administrator dashboard for settings and customer account creation.
+- Administrator dashboard for creating Admin and Client accounts, changing roles, and configuring AI provider defaults.
+- AI provider API keys can be stored encrypted at rest in SQLite using a key derived from SESSION_SECRET; the key is never returned to the browser. A hosting-environment AI_API_KEY remains supported as a fallback.
+- Configurable AI provider base URL for OpenRouter or an OpenAI-compatible endpoint.
+- Server-side GitHub App authentication using short-lived installation tokens, with administrator-only credential setup and repository connection testing.
 - Customer dashboard for creating, opening, and archiving isolated Astro starter projects.
 - OpenRouter and OpenAI-compatible AI proposal generation, with a configurable model and daily per-customer request limit.
 - AI changes are restricted to the homepage Astro file and global CSS. Each change is stored as a proposal and requires customer approval before it is applied to the draft workspace.
@@ -20,7 +23,7 @@ A separate customer portal for AI-assisted Astro website editing. Customer proje
 - Structured JSON logs with request IDs and a live database health endpoint.
 - Automated authentication, project-file, and settings tests plus a dependency audit in GitHub Actions.
 
-Existing-site import, isolated visual preview builds, and publishing to live websites are not implemented yet. Approved changes can be rolled back while the file still matches the approved proposal. Approved AI changes affect only the isolated draft. Do not connect this portal to a live customer website or enable publishing until sandboxed builds, rollback, and approval-gated publishing are built and tested.
+Existing Astro repository assignment, repository file editing, project uploads, isolated visual preview builds, and publishing to live websites are not implemented yet. The GitHub App connection and repository-list test are now available as the integration foundation. Approved changes can be rolled back while the file still matches the approved proposal. Approved AI changes affect only the isolated draft. Do not connect this portal to a live customer website or enable publishing until sandboxed builds, rollback, and approval-gated publishing are built and tested.
 
 ## Local development
 
@@ -45,7 +48,7 @@ Then run once:
 npm run create-admin
 ~~~
 
-The command creates an administrator account and refuses to overwrite an existing email. Remove the bootstrap variables after account creation. Create customer accounts later from **Dashboard → System settings → Customer accounts**.
+The command creates an administrator account and refuses to overwrite an existing email. Remove the bootstrap variables after account creation. Create Client or Admin accounts later from **Dashboard → System settings → Customer accounts**. Only accounts created by an administrator are allowed to sign in; there is no public self-registration.
 
 ## Production environment
 
@@ -54,7 +57,7 @@ Copy .env.example to .env on the Node.js host, or set the same values in the hos
 Required:
 
 - APP_URL: the public HTTPS origin of the portal, for example https://portal.example.com.
-- SESSION_SECRET: a random secret of at least 32 characters. It is used to HMAC client IP addresses before storing rate-limit records.
+- SESSION_SECRET: a random secret of at least 32 characters. It is used to HMAC client IP addresses and derive the encryption key for API credentials stored in the database. Keep it stable and backed up; changing it makes previously stored API credentials unreadable.
 - DATABASE_PATH: a persistent SQLite file path.
 - DRAFTS_ROOT: a persistent directory for customer project workspaces.
 - BACKUP_ROOT: a separate persistent directory for database and draft backups (default: ./storage/backups).
@@ -63,8 +66,9 @@ Required:
 Optional:
 
 - LOG_LEVEL: debug, info, warn, or error.
-- AI_API_KEY: required to enable AI proposals.
-- AI_BASE_URL: optional OpenAI-compatible API base URL. The default provider is OpenRouter; change the provider in System settings if using this base URL.
+- AI_API_KEY: optional fallback key for the AI provider. Admins can instead save the key in System settings; stored keys are encrypted using SESSION_SECRET.
+- AI_BASE_URL: optional provider API base URL. The provider and base URL can also be configured in System settings.
+- GITHUB_APP_ID, GITHUB_APP_INSTALLATION_ID, GITHUB_APP_PRIVATE_KEY: optional GitHub App credentials. Alternatively, enter these in Admin Settings, where they are encrypted at rest. The App should have repository metadata read and contents read/write permissions and be installed only on approved repositories.
 - INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD: first-run bootstrap only.
 
 Generate a session secret with:
