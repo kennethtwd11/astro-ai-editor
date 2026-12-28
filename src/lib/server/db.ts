@@ -26,6 +26,15 @@ db.exec(`
     updated_by TEXT
   );
 
+  CREATE TABLE IF NOT EXISTS app_secrets (
+    secret_key TEXT PRIMARY KEY,
+    encrypted_value TEXT NOT NULL,
+    iv TEXT NOT NULL,
+    auth_tag TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    updated_by TEXT
+  );
+
   CREATE TABLE IF NOT EXISTS file_change_proposals (
     id TEXT PRIMARY KEY,
     draft_id TEXT NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
@@ -80,13 +89,6 @@ db.exec(`
     created_at INTEGER NOT NULL
   );
 
-  CREATE TABLE IF NOT EXISTS auth_ip_rate_limits (
-    ip_hash TEXT PRIMARY KEY,
-    window_started_at INTEGER NOT NULL,
-    attempts INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
-  );
-
   CREATE TABLE IF NOT EXISTS drafts (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -108,18 +110,13 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
 `);
 
-export default db;
-
-
-// Additive migration for databases created before role-based administration.
 const userColumns = db.pragma('table_info(users)') as { name: string }[];
 if (!userColumns.some((column) => column.name === 'role')) {
   db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'customer'");
 }
-
-
-// Additive proposal rollback metadata for existing SQLite databases.
 const proposalColumns = db.pragma('table_info(file_change_proposals)') as { name: string }[];
 if (!proposalColumns.some((column) => column.name === 'rolled_back_at')) {
   db.exec('ALTER TABLE file_change_proposals ADD COLUMN rolled_back_at INTEGER');
 }
+
+export default db;
