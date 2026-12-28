@@ -93,7 +93,18 @@ pm2 save
 pm2 startup
 ~~~
 
-Configure the hosting reverse proxy (for example, Nginx) to forward HTTPS requests to 127.0.0.1:4321. Keep HTTPS enabled and preserve the original client address for application-level IP rate limiting. Configure an additional rate limit at the reverse proxy.
+Set APP_URL to the final public HTTPS origin before running the production build. Astro uses that hostname to validate forwarded host/IP headers from the trusted reverse proxy.
+
+Configure the hosting reverse proxy (for example, Nginx) to forward HTTPS requests to 127.0.0.1:4321. For a single trusted Nginx proxy, forward the public host and scheme and overwrite the forwarded client address (do not pass through a client-supplied X-Forwarded-For value):
+
+~~~nginx
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-For $remote_addr;
+~~~
+
+Keep HTTPS enabled and configure an additional rate limit at the reverse proxy. If Cloudflare sits in front of Nginx, configure Nginx real-IP handling to trust only Cloudflare's published IP ranges before forwarding the client address.
 
 Use a persistent writable volume for both the SQLite database and customer drafts. Back up the database and draft directory together. Do not use an ephemeral deployment filesystem. Keep one PM2 application instance while using the local SQLite database.
 
