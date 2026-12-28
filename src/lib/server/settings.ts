@@ -10,7 +10,7 @@ export const SETTING_DEFAULTS = {
   'security.user_magic_link_limit': 5,
   'projects.max_projects_per_user': 10,
   'projects.draft_retention_days': 7,
-  'ai.provider': 'openai-compatible',
+  'ai.provider': 'openrouter',
   'ai.model': 'openai/gpt-5.4-mini',
   'ai.max_output_tokens': 4000,
   'ai.requests_per_day': 30
