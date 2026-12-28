@@ -1,9 +1,11 @@
 ---
 import db from '../lib/server/db';
 import { getSessionUser, SESSION_COOKIE } from '../lib/server/session';
+import { getSettings } from '../lib/server/settings';
 
 export const prerender = process.env.GITHUB_PAGES === 'true';
 
+const appName = getSettings()['general.app_name'];
 const user = getSessionUser(Astro.cookies.get(SESSION_COOKIE)?.value);
 if (!user && !import.meta.env.DEV) return Astro.redirect('/login/');
 const email = user?.email ?? 'Preview mode — authentication is unavailable on GitHub Pages';
@@ -13,10 +15,10 @@ const drafts = user
   : [];
 ---
 <html lang="en">
-<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Dashboard | Astro AI Editor</title></head>
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Dashboard | {appName}</title></head>
 <body>
   <main>
-    <header><a href="/">Astro AI Editor</a>{user && <form method="post" action="/api/auth/logout"><button type="submit">Sign out</button></form>}</header>
+    <header><a href="/">{appName}</a>{user && <form method="post" action="/api/auth/logout"><button type="submit">Sign out</button></form>}</header>
     <section class="intro"><p class="eyebrow">YOUR WORKSPACE</p><h1>Website dashboard</h1><p class="muted">{email}</p>
       <div class="panel"><span class="number">{drafts.length}</span><div><strong>Projects and drafts</strong><p class="muted">Each project has its own isolated draft workspace. Nothing changes on your live website automatically.</p></div></div>
       {user?.role === 'admin' && <div class="panel"><div><strong>Administration</strong><p class="muted">Configure system security, project limits, and AI defaults.</p></div><a class="tag" href="/admin/settings/">System settings →</a></div>}
