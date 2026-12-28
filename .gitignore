@@ -8,3 +8,5 @@ dist/
 *.sqlite-shm
 *.sqlite-wal
 .DS_Store
+storage/
+logs/
