@@ -17,6 +17,18 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   try {
     const response = await next();
+    response.headers.set('X-Content-Type-Options', 'nosniff');
+    response.headers.set('X-Frame-Options', 'DENY');
+    response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    response.headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+    response.headers.set(
+      'Content-Security-Policy',
+      "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data: https:"
+    );
+    if (context.url.pathname.startsWith('/api/') || context.url.pathname.startsWith('/dashboard') || context.url.pathname.startsWith('/admin')) {
+      response.headers.set('Cache-Control', 'private, no-store');
+    }
     logger.info('http.request.completed', {
       requestId,
       method: context.request.method,
