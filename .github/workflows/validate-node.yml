@@ -37,7 +37,7 @@ jobs:
         run: npm run check
 
       - name: Report dependency vulnerabilities
-        run: npm audit || true
+        run: npm audit --audit-level=moderate
 
       - name: Build production Node.js application
         run: npm run build
