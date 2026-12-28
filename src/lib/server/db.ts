@@ -14,8 +14,16 @@ db.exec(`
     id TEXT PRIMARY KEY,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('admin', 'customer')),
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS app_settings (
+    setting_key TEXT PRIMARY KEY,
+    setting_value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    updated_by TEXT
   );
 
   CREATE TABLE IF NOT EXISTS magic_login_tokens (
@@ -62,3 +70,10 @@ db.exec(`
 `);
 
 export default db;
+
+
+// Additive migration for databases created before role-based administration.
+const userColumns = db.pragma('table_info(users)') as { name: string }[];
+if (!userColumns.some((column) => column.name === 'role')) {
+  db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'customer'");
+}
