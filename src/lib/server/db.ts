@@ -26,6 +26,15 @@ db.exec(`
     updated_by TEXT
   );
 
+  CREATE TABLE IF NOT EXISTS settings_audit (
+    id TEXT PRIMARY KEY,
+    setting_key TEXT NOT NULL,
+    previous_value TEXT,
+    new_value TEXT NOT NULL,
+    updated_by TEXT,
+    created_at INTEGER NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS magic_login_tokens (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
