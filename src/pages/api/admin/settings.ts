@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getSessionUser, SESSION_COOKIE } from '../../../lib/server/session';
 import { getEnvironmentStatus, getSettings, updateSettings } from '../../../lib/server/settings';
+import db from '../../../lib/server/db';
 import { logger } from '../../../lib/server/logger';
 
 export const prerender = process.env.GITHUB_PAGES === 'true';
@@ -13,10 +14,17 @@ export const GET: APIRoute = ({ cookies }) => {
   const user = authorize(cookies);
   if (!user) return Response.json({ ok: false, message: 'Authentication required.' }, { status: 401 });
   if (user.role !== 'admin') return Response.json({ ok: false, message: 'Administrator access required.' }, { status: 403 });
+  const recentChanges = db.prepare(`
+    SELECT settings_audit.setting_key, settings_audit.previous_value, settings_audit.new_value,
+      settings_audit.created_at, users.email AS changed_by
+    FROM settings_audit LEFT JOIN users ON users.id = settings_audit.updated_by
+    ORDER BY settings_audit.created_at DESC LIMIT 20
+  `).all();
   return Response.json({
     ok: true,
     settings: getSettings(),
-    environment: getEnvironmentStatus()
+    environment: getEnvironmentStatus(),
+    recentChanges
   }, { headers: { 'Cache-Control': 'no-store' } });
 };
 
