@@ -18,6 +18,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   try {
     const originalResponse = await next();
     const headers = new Headers(originalResponse.headers);
+    headers.set('X-Request-Id', requestId);
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('X-Frame-Options', 'DENY');
     if (!headers.has('Referrer-Policy')) headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
