@@ -23,6 +23,6 @@ if (exists) {
 }
 const now = Math.floor(Date.now() / 1000);
 const passwordHash = await hashPassword(password);
-db.prepare('INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+db.prepare('INSERT INTO users (id, email, password_hash, role, created_at, updated_at) VALUES (?, ?, ?, 'admin', ?, ?)')
   .run(randomUUID(), email, passwordHash, now, now);
 console.log(`Created initial customer account for ${email}.`);
