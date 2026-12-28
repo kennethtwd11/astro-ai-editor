@@ -26,6 +26,27 @@ db.exec(`
     updated_by TEXT
   );
 
+  CREATE TABLE IF NOT EXISTS file_change_proposals (
+    id TEXT PRIMARY KEY,
+    draft_id TEXT NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    file_path TEXT NOT NULL,
+    old_content TEXT NOT NULL,
+    new_content TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'applying', 'approved', 'rejected')),
+    created_at INTEGER NOT NULL,
+    reviewed_at INTEGER
+  );
+
+  CREATE TABLE IF NOT EXISTS ai_usage (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    usage_day TEXT NOT NULL,
+    request_count INTEGER NOT NULL DEFAULT 0,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, usage_day)
+  );
+
   CREATE TABLE IF NOT EXISTS settings_audit (
     id TEXT PRIMARY KEY,
     setting_key TEXT NOT NULL,
@@ -78,6 +99,8 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_drafts_user_id ON drafts(user_id);
+  CREATE INDEX IF NOT EXISTS idx_file_proposals_draft ON file_change_proposals(draft_id, status);
+  CREATE INDEX IF NOT EXISTS idx_file_proposals_user ON file_change_proposals(user_id, created_at);
   CREATE INDEX IF NOT EXISTS idx_drafts_activity ON drafts(last_activity_at);
   CREATE INDEX IF NOT EXISTS idx_magic_tokens_user_id ON magic_login_tokens(user_id);
   CREATE INDEX IF NOT EXISTS idx_magic_tokens_expires_at ON magic_login_tokens(expires_at);
