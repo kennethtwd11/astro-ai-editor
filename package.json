@@ -10,7 +10,8 @@
     "start": "node ./dist/server/entry.mjs",
     "check": "astro check",
     "create-admin": "tsx scripts/create-admin.ts",
-    "prune-drafts": "tsx scripts/prune-drafts.ts"
+    "prune-drafts": "tsx scripts/prune-drafts.ts",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@astrojs/node": "^9.0.0",
