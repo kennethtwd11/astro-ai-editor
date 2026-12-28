@@ -1,0 +1,112 @@
+---
+import { getSessionUser, SESSION_COOKIE } from '../../lib/server/session';
+import { getEnvironmentStatus, getSettings } from '../../lib/server/settings';
+
+export const prerender = process.env.GITHUB_PAGES === 'true';
+const user = getSessionUser(Astro.cookies.get(SESSION_COOKIE)?.value);
+if (!user) return Astro.redirect('/login/');
+if (user.role !== 'admin') return new Response('Administrator access required.', { status: 403 });
+const settings = getSettings();
+const environment = getEnvironmentStatus();
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>System settings | Astro AI Editor</title>
+</head>
+<body>
+  <main>
+    <header>
+      <div><a class="brand" href="/dashboard/">Astro AI Editor</a><span class="crumb"> / Administration</span></div>
+      <a href="/dashboard/">← Dashboard</a>
+    </header>
+    <section class="intro">
+      <p class="eyebrow">ADMINISTRATION</p>
+      <h1>System settings</h1>
+      <p>Manage safe application defaults. Credentials and API keys remain in your hosting environment and are never stored or displayed here.</p>
+    </section>
+
+    <section class="status-grid" aria-label="Environment configuration status">
+      <div class="status"><span class:list={['dot', environment.sessionSecret ? 'ok' : 'bad']}></span><div><strong>Session secret</strong><small>{environment.sessionSecret ? 'Configured' : 'Missing or too short'}</small></div></div>
+      <div class="status"><span class:list={['dot', environment.smtp ? 'ok' : 'bad']}></span><div><strong>SMTP email</strong><small>{environment.smtp ? 'Configured' : 'Not configured'}</small></div></div>
+      <div class="status"><span class:list={['dot', environment.aiApiKey ? 'ok' : 'bad']}></span><div><strong>AI API key</strong><small>{environment.aiApiKey ? 'Configured' : 'Not configured'}</small></div></div>
+      <div class="status"><span class:list={['dot', environment.appUrl ? 'ok' : 'bad']}></span><div><strong>Application URL</strong><small>{environment.appUrl ? 'Configured' : 'Not configured'}</small></div></div>
+    </section>
+
+    <form id="settings-form">
+      <section class="settings-card">
+        <h2>General</h2>
+        <label>Application name<input name="general.app_name" value={settings['general.app_name']} maxlength="80" required /></label>
+      </section>
+      <section class="settings-card">
+        <h2>Security and authentication</h2>
+        <div class="fields">
+          <label>Session lifetime (hours)<input type="number" name="security.session_ttl_hours" value={settings['security.session_ttl_hours']} min="1" max="168" /></label>
+          <label>IP login attempts<input type="number" name="security.ip_rate_limit" value={settings['security.ip_rate_limit']} min="3" max="200" /></label>
+          <label>IP rate-limit window (minutes)<input type="number" name="security.ip_rate_window_minutes" value={settings['security.ip_rate_window_minutes']} min="1" max="120" /></label>
+          <label>Magic-link expiry (minutes)<input type="number" name="security.magic_link_ttl_minutes" value={settings['security.magic_link_ttl_minutes']} min="5" max="60" /></label>
+          <label>Magic links per account per window<input type="number" name="security.user_magic_link_limit" value={settings['security.user_magic_link_limit']} min="1" max="20" /></label>
+        </div>
+        <p class="hint">Password minimum length remains 12 characters. Sign-in links require an explicit confirmation click.</p>
+      </section>
+      <section class="settings-card">
+        <h2>Projects and drafts</h2>
+        <div class="fields">
+          <label>Maximum projects per customer<input type="number" name="projects.max_projects_per_user" value={settings['projects.max_projects_per_user']} min="1" max="100" /></label>
+          <label>Draft retention (days)<input type="number" name="projects.draft_retention_days" value={settings['projects.draft_retention_days']} min="1" max="90" /></label>
+        </div>
+      </section>
+      <section class="settings-card">
+        <h2>AI provider defaults</h2>
+        <div class="fields">
+          <label>Provider<select name="ai.provider"><option value="openai-compatible" selected={settings['ai.provider'] === 'openai-compatible'}>OpenAI-compatible</option><option value="openrouter" selected={settings['ai.provider'] === 'openrouter'}>OpenRouter</option></select></label>
+          <label>Model<input name="ai.model" value={settings['ai.model']} maxlength="80" required /></label>
+          <label>Maximum output tokens<input type="number" name="ai.max_output_tokens" value={settings['ai.max_output_tokens']} min="256" max="16000" /></label>
+        </div>
+        <p class="hint">The API key is configured separately as AI_API_KEY in the Node.js hosting environment.</p>
+      </section>
+      <div class="actions"><button id="save" type="submit">Save settings</button><span id="message" role="status" aria-live="polite"></span></div>
+    </form>
+    <section class="note"><strong>Protected by design</strong><p>SMTP credentials, AI API keys, SESSION_SECRET, database paths, and the public application URL are environment-level configuration. Publishing approval will remain mandatory and cannot be disabled from this screen.</p></section>
+  </main>
+</body>
+</html>
+<script>
+  const form = document.querySelector<HTMLFormElement>('#settings-form');
+  const save = document.querySelector<HTMLButtonElement>('#save');
+  const message = document.querySelector<HTMLSpanElement>('#message');
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!form || !save || !message) return;
+    save.disabled = true;
+    save.textContent = 'Saving…';
+    message.textContent = '';
+    const values: Record<string, string | number> = {};
+    for (const element of Array.from(form.elements)) {
+      if (!(element instanceof HTMLInputElement || element instanceof HTMLSelectElement) || !element.name) continue;
+      values[element.name] = element.type === 'number' ? Number(element.value) : element.value.trim();
+    }
+    try {
+      const response = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ values })
+      });
+      const result = await response.json();
+      message.textContent = result.ok ? 'Settings saved.' : (result.message ?? 'Unable to save settings.');
+      message.className = result.ok ? 'success' : 'error';
+    } catch {
+      message.textContent = 'The settings service could not be reached.';
+      message.className = 'error';
+    } finally {
+      save.disabled = false;
+      save.textContent = 'Save settings';
+    }
+  });
+</script>
+<style>
+:global(*){box-sizing:border-box}:global(body){margin:0;background:#f3f6f3;color:#17251d;font-family:Inter,system-ui,sans-serif}main{max-width:920px;margin:auto;padding:28px 22px 60px}header{display:flex;justify-content:space-between;align-items:center;font-size:.9rem}a{color:#426b53;text-decoration:none}.brand{font-weight:800;color:#176b43}.crumb{color:#829087}.intro{padding:48px 0 20px}.eyebrow{font-size:.7rem;letter-spacing:.14em;color:#39805a;font-weight:750}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:.35rem 0}.intro>p:last-child,.hint,.note p{color:#718077;line-height:1.6}.status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:10px 0 22px}.status{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e0e9e2;border-radius:10px;padding:13px}.status strong,.status small{display:block}.status small{color:#718077;margin-top:3px}.dot{width:9px;height:9px;border-radius:50%;background:#b65b50}.dot.ok{background:#319463}.settings-card,.note{background:#fff;border:1px solid #e0e9e2;border-radius:13px;padding:22px;margin:13px 0}.settings-card h2{font-size:1.05rem;margin:0 0 17px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}label{display:grid;gap:7px;font-size:.86rem;font-weight:650;margin-bottom:12px}input,select{width:100%;min-height:42px;padding:8px 10px;border:1px solid #d7e1d9;border-radius:7px;background:#fff;color:#17251d;font:inherit}.hint{font-size:.8rem;margin:8px 0 0}.actions{display:flex;align-items:center;gap:15px;margin:20px 0}button{border:0;border-radius:8px;background:#176b43;color:#fff;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#message{font-size:.88rem}.success{color:#176b43}.error{color:#a33b32}.note{background:#f8faf8}.note strong{font-size:.9rem}.note p{font-size:.85rem;margin-bottom:0}
+</style>
