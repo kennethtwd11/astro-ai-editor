@@ -1,0 +1,28 @@
+---
+import db from '../lib/server/db';
+import { getSessionUser, SESSION_COOKIE } from '../lib/server/session';
+
+export const prerender = process.env.GITHUB_PAGES === 'true';
+
+const user = getSessionUser(Astro.cookies.get(SESSION_COOKIE)?.value);
+if (!user && !import.meta.env.DEV) return Astro.redirect('/login/');
+const email = user?.email ?? 'Preview mode — authentication is unavailable on GitHub Pages';
+const draftCount = user
+  ? (db.prepare('SELECT COUNT(*) AS count FROM drafts WHERE user_id = ?').get(user.id) as { count: number }).count
+  : 0;
+---
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Dashboard | Astro AI Editor</title></head>
+<body>
+  <main>
+    <header><a href="/">Astro AI Editor</a><form method="post" action="/api/auth/logout"><button type="submit">Sign out</button></form></header>
+    <section><p class="eyebrow">YOUR WORKSPACE</p><h1>Website dashboard</h1><p class="muted">{email}</p>
+      <div class="panel"><span class="number">{draftCount}</span><div><strong>Saved drafts</strong><p class="muted">Your website changes stay separate from the live site until you approve them.</p></div></div>
+      <div class="panel"><div><strong>AI editor</strong><p class="muted">The editing workspace will be enabled after the project connection and AI provider are configured.</p></div><span class="tag">Coming next</span></div>
+    </section>
+  </main>
+</body>
+</html>
+<style>
+:global(*){box-sizing:border-box}:global(body){margin:0;background:#f3f6f3;color:#17251d;font-family:Inter,system-ui,sans-serif}main{max-width:900px;margin:auto;padding:28px 22px}header{display:flex;align-items:center;justify-content:space-between}header a{font-weight:750;color:#176b43;text-decoration:none}button{border:1px solid #d5e0d7;background:white;border-radius:8px;padding:9px 14px;color:#33483a}section{padding-top:70px}.eyebrow{font-size:.72rem;letter-spacing:.14em;font-weight:750;color:#39805a}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:.4rem 0}.muted{color:#718077;line-height:1.6}.panel{display:flex;align-items:center;gap:20px;background:white;border:1px solid #e0e9e2;border-radius:14px;padding:22px;margin-top:16px}.number{font-size:2rem;font-weight:750;color:#176b43}.tag{margin-left:auto;color:#597362;font-size:.8rem}
+</style>
