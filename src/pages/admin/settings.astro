@@ -46,6 +46,7 @@ const auditRows = db.prepare(`
       <div class="status"><span class:list={['dot', environment.smtp ? 'ok' : 'bad']}></span><div><strong>SMTP email</strong><small>{environment.smtp ? 'Configured' : 'Not configured'}</small></div></div>
       <div class="status"><span class:list={['dot', environment.aiApiKey ? 'ok' : 'bad']}></span><div><strong>AI API key</strong><small>{environment.aiApiKey ? 'Configured' : 'Not configured'}</small></div></div>
       <div class="status"><span class:list={['dot', environment.appUrl ? 'ok' : 'bad']}></span><div><strong>Application URL</strong><small>{environment.appUrl ? 'Configured' : 'Not configured'}</small></div></div>
+      <div class="status"><span class:list={['dot', environment.githubApp ? 'ok' : 'bad']}></span><div><strong>GitHub App</strong><small>{environment.githubApp ? 'Configured' : 'Not configured'}</small></div></div>
     </section>
 
     <section class="settings-card">
@@ -108,6 +109,19 @@ const auditRows = db.prepare(`
         <button id="remove-ai-key" type="button" class="secondary">Remove stored key</button>
       </form>
       <p id="ai-key-message" class="message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="settings-card">
+      <h2>GitHub App integration</h2>
+      <p class="hint">Connect one GitHub App installation for the whole portal. Clients do not need GitHub accounts or personal tokens. Create a GitHub App with repository metadata read and contents read/write permissions, install it only on the repositories you want the editor to access, and enter its credentials here.</p>
+      <form id="github-app-form" class="github-form">
+        <label>GitHub App ID<input name="appId" inputmode="numeric" pattern="[0-9]+" required placeholder="App ID" /></label>
+        <label>Installation ID<input name="installationId" inputmode="numeric" pattern="[0-9]+" required placeholder="Installation ID" /></label>
+        <label class="wide">Private key (PEM)<textarea name="privateKey" rows="6" required autocomplete="off" placeholder="-----BEGIN RSA PRIVATE KEY-----"></textarea></label>
+        <div class="github-actions"><button id="save-github" type="submit">Save GitHub App</button><button id="test-github" type="button" class="secondary">Test connection and list repositories</button><button id="remove-github" type="button" class="secondary">Remove stored credentials</button></div>
+      </form>
+      <p id="github-message" class="message" role="status" aria-live="polite"></p>
+      <div id="github-repositories" class="github-repositories"></div>
+      <p class="hint">Credentials are encrypted at rest using SESSION_SECRET. They are never returned to the browser. This portal uses short-lived installation access tokens and keeps the private key server-side.</p>
     </section>
     <section class="settings-card">
       <h2>Recent settings changes</h2>
@@ -215,6 +229,84 @@ const auditRows = db.prepare(`
     });
   });
 
+  const githubForm = document.querySelector<HTMLFormElement>('#github-app-form');
+  const githubMessage = document.querySelector<HTMLParagraphElement>('#github-message');
+  const githubRepositories = document.querySelector<HTMLDivElement>('#github-repositories');
+  const saveGithub = document.querySelector<HTMLButtonElement>('#save-github');
+  const testGithub = document.querySelector<HTMLButtonElement>('#test-github');
+  const removeGithub = document.querySelector<HTMLButtonElement>('#remove-github');
+  githubForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!githubForm || !githubMessage || !saveGithub) return;
+    const data = new FormData(githubForm);
+    saveGithub.disabled = true;
+    githubMessage.textContent = '';
+    try {
+      const response = await fetch('/api/admin/github-integration', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          appId: data.get('appId'),
+          installationId: data.get('installationId'),
+          privateKey: data.get('privateKey')
+        })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.message ?? 'Unable to save GitHub App.');
+      githubForm.reset();
+      githubMessage.textContent = result.message ?? 'GitHub App credentials saved.';
+      githubMessage.className = 'message success';
+    } catch (error) {
+      githubMessage.textContent = error instanceof Error ? error.message : 'Unable to save GitHub App.';
+      githubMessage.className = 'message error';
+    } finally { saveGithub.disabled = false; }
+  });
+  testGithub?.addEventListener('click', async () => {
+    if (!githubMessage || !githubRepositories) return;
+    testGithub.disabled = true;
+    githubMessage.textContent = 'Testing GitHub App connection…';
+    githubRepositories.replaceChildren();
+    try {
+      const response = await fetch('/api/admin/github-integration', { method: 'POST' });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.message ?? 'GitHub connection failed.');
+      githubMessage.textContent = result.message + ' ' + result.repositories.length + ' repositories available.';
+      githubMessage.className = 'message success';
+      for (const repository of result.repositories) {
+        const item = document.createElement('div');
+        item.className = 'github-repository';
+        const name = document.createElement('strong');
+        name.textContent = repository.fullName;
+        const detail = document.createElement('small');
+        detail.textContent = (repository.private ? 'Private' : 'Public') + ' · default branch: ' + repository.defaultBranch;
+        const link = document.createElement('a');
+        link.href = repository.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Open repository';
+        item.append(name, detail, link);
+        githubRepositories.append(item);
+      }
+    } catch (error) {
+      githubMessage.textContent = error instanceof Error ? error.message : 'GitHub connection failed.';
+      githubMessage.className = 'message error';
+    } finally { testGithub.disabled = false; }
+  });
+  removeGithub?.addEventListener('click', async () => {
+    if (!githubMessage || !window.confirm('Remove the GitHub App credentials stored in this portal?')) return;
+    removeGithub.disabled = true;
+    try {
+      const response = await fetch('/api/admin/github-integration', { method: 'DELETE' });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.message ?? 'Unable to remove credentials.');
+      githubMessage.textContent = result.message;
+      githubMessage.className = 'message success';
+      githubRepositories?.replaceChildren();
+    } catch (error) {
+      githubMessage.textContent = error instanceof Error ? error.message : 'Unable to remove credentials.';
+      githubMessage.className = 'message error';
+    } finally { removeGithub.disabled = false; }
+  });
+
   const form = document.querySelector<HTMLFormElement>('#settings-form');
   const save = document.querySelector<HTMLButtonElement>('#save');
   const message = document.querySelector<HTMLSpanElement>('#message');
@@ -248,5 +340,5 @@ const auditRows = db.prepare(`
   });
 </script>
 <style>
-:global(*){box-sizing:border-box}:global(body){margin:0;background:#f3f6f3;color:#17251d;font-family:Inter,system-ui,sans-serif}main{max-width:920px;margin:auto;padding:28px 22px 60px}header{display:flex;justify-content:space-between;align-items:center;font-size:.9rem}a{color:#426b53;text-decoration:none}.brand{font-weight:800;color:#176b43}.crumb{color:#829087}.intro{padding:48px 0 20px}.eyebrow{font-size:.7rem;letter-spacing:.14em;color:#39805a;font-weight:750}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:.35rem 0}.intro>p:last-child,.hint,.note p{color:#718077;line-height:1.6}.status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:10px 0 22px}.status{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e0e9e2;border-radius:10px;padding:13px}.status strong,.status small{display:block}.status small{color:#718077;margin-top:3px}.dot{width:9px;height:9px;border-radius:50%;background:#b65b50}.dot.ok{background:#319463}.settings-card,.note{background:#fff;border:1px solid #e0e9e2;border-radius:13px;padding:22px;margin:13px 0}.settings-card h2{font-size:1.05rem;margin:0 0 17px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}label{display:grid;gap:7px;font-size:.86rem;font-weight:650;margin-bottom:12px}input,select{width:100%;min-height:42px;padding:8px 10px;border:1px solid #d7e1d9;border-radius:7px;background:#fff;color:#17251d;font:inherit}.hint{font-size:.8rem;margin:8px 0 0}.actions{display:flex;align-items:center;gap:15px;margin:20px 0}button{border:0;border-radius:8px;background:#176b43;color:#fff;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#message{font-size:.88rem}.success{color:#176b43}.error{color:#a33b32}.note{background:#f8faf8}.note strong{font-size:.9rem}.note p{font-size:.85rem;margin-bottom:0}.user-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end;margin:16px 0 4px}.user-form label{margin:0}.user-form button{min-height:42px;margin-bottom:12px}.user-form button.secondary{background:#f1f4f1;color:#42564a;border:1px solid #d7e1d9}.user-list{margin-top:18px;border-top:1px solid #edf1ed}.user-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid #edf1ed}.user-meta{min-width:0}.role-form{display:flex;align-items:center;gap:8px}.role-form select{min-width:110px}.role-form button{padding:9px 11px;font-size:.78rem}.user-row strong,.user-row small{display:block}.user-row small{color:#849188;font-size:.76rem;margin-top:4px}.message{font-size:.85rem;min-height:1rem}.audit{list-style:none;padding:0;margin:0}.audit li{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid #edf1ed}.audit li:last-child{border:0}.audit li span{font-size:.86rem;color:#53645a}.audit li small{font-size:.75rem;color:#849188}
+:global(*){box-sizing:border-box}:global(body){margin:0;background:#f3f6f3;color:#17251d;font-family:Inter,system-ui,sans-serif}main{max-width:920px;margin:auto;padding:28px 22px 60px}header{display:flex;justify-content:space-between;align-items:center;font-size:.9rem}a{color:#426b53;text-decoration:none}.brand{font-weight:800;color:#176b43}.crumb{color:#829087}.intro{padding:48px 0 20px}.eyebrow{font-size:.7rem;letter-spacing:.14em;color:#39805a;font-weight:750}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:.35rem 0}.intro>p:last-child,.hint,.note p{color:#718077;line-height:1.6}.status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:10px 0 22px}.status{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e0e9e2;border-radius:10px;padding:13px}.status strong,.status small{display:block}.status small{color:#718077;margin-top:3px}.dot{width:9px;height:9px;border-radius:50%;background:#b65b50}.dot.ok{background:#319463}.settings-card,.note{background:#fff;border:1px solid #e0e9e2;border-radius:13px;padding:22px;margin:13px 0}.settings-card h2{font-size:1.05rem;margin:0 0 17px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}label{display:grid;gap:7px;font-size:.86rem;font-weight:650;margin-bottom:12px}input,select{width:100%;min-height:42px;padding:8px 10px;border:1px solid #d7e1d9;border-radius:7px;background:#fff;color:#17251d;font:inherit}.hint{font-size:.8rem;margin:8px 0 0}.actions{display:flex;align-items:center;gap:15px;margin:20px 0}button{border:0;border-radius:8px;background:#176b43;color:#fff;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#message{font-size:.88rem}.success{color:#176b43}.error{color:#a33b32}.note{background:#f8faf8}.note strong{font-size:.9rem}.note p{font-size:.85rem;margin-bottom:0}.user-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end;margin:16px 0 4px}.user-form label{margin:0}.user-form button{min-height:42px;margin-bottom:12px}.user-form button.secondary,.github-actions button.secondary{background:#f1f4f1;color:#42564a;border:1px solid #d7e1d9}.github-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.github-form .wide{grid-column:1/-1}.github-form textarea{width:100%;resize:vertical;padding:10px;border:1px solid #d7e1d9;border-radius:7px;font: .78rem/1.5 ui-monospace,monospace}.github-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}.github-repositories{display:grid;gap:8px;margin-top:12px}.github-repository{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #edf1ed;padding:10px 0}.github-repository small{color:#718077}.github-repository a{margin-left:auto;font-size:.8rem}.user-list{margin-top:18px;border-top:1px solid #edf1ed}.user-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid #edf1ed}.user-meta{min-width:0}.role-form{display:flex;align-items:center;gap:8px}.role-form select{min-width:110px}.role-form button{padding:9px 11px;font-size:.78rem}.user-row strong,.user-row small{display:block}.user-row small{color:#849188;font-size:.76rem;margin-top:4px}.message{font-size:.85rem;min-height:1rem}.audit{list-style:none;padding:0;margin:0}.audit li{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid #edf1ed}.audit li:last-child{border:0}.audit li span{font-size:.86rem;color:#53645a}.audit li small{font-size:.75rem;color:#849188}
 </style>
