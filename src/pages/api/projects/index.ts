@@ -55,7 +55,7 @@ export const POST: APIRoute = async ({ request, cookies, url, locals }) => {
       version: '1.0.0',
       private: true,
       scripts: { dev: 'astro dev', build: 'astro build', preview: 'astro preview' },
-      dependencies: { astro: '^5.0.0' }
+      dependencies: { astro: '^7.5.3' }
     }, null, 2) + '\n', { flag: 'wx' });
     await writeFile(resolve(workspacePath, 'astro.config.mjs'),
       "import { defineConfig } from 'astro/config';\nexport default defineConfig({ output: 'static' });\n",
