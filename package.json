@@ -8,7 +8,8 @@
     "build": "astro build",
     "preview": "astro preview --host 0.0.0.0",
     "start": "node ./dist/server/entry.mjs",
-    "check": "astro check"
+    "check": "astro check",
+    "create-admin": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
     "@astrojs/node": "^9.0.0",
@@ -20,6 +21,7 @@
     "@astrojs/check": "^0.9.0",
     "@types/better-sqlite3": "^7.6.13",
     "typescript": "^5.7.0",
-    "@types/nodemailer": "^6.4.17"
+    "@types/nodemailer": "^6.4.17",
+    "tsx": "^4.19.2"
   }
 }
