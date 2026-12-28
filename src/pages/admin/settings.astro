@@ -69,7 +69,7 @@ const auditRows = db.prepare(`
       <section class="settings-card">
         <h2>AI provider defaults</h2>
         <div class="fields">
-          <label>Provider<select name="ai.provider"><option value="openai-compatible" selected={settings['ai.provider'] === 'openai-compatible'}>OpenAI-compatible</option><option value="openrouter" selected={settings['ai.provider'] === 'openrouter'}>OpenRouter</option></select></label>
+          <label>Provider<select name="ai.provider"><option value="openai-compatible" selected={settings['ai.provider'] === 'openai-compatible'}>OpenAI-compatible</option><option value="openrouter" selected={String(settings['ai.provider']) === 'openrouter'}>OpenRouter</option></select></label>
           <label>Model<input name="ai.model" value={settings['ai.model']} maxlength="80" required /></label>
           <label>Maximum output tokens<input type="number" name="ai.max_output_tokens" value={settings['ai.max_output_tokens']} min="256" max="16000" /></label>
         </div>
