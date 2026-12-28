@@ -18,7 +18,7 @@ export const POST: APIRoute = async ({ request, cookies, params, url, locals }) 
     if (raw.length > 1000) return Response.json({ ok: false, message: 'Request is too large.' }, { status: 413 });
     const body = JSON.parse(raw) as { action?: unknown };
     if (body.action !== 'approve' && body.action !== 'reject' && body.action !== 'rollback') {
-      return Response.json({ ok: false, message: 'Choose approve or reject.' }, { status: 400 });
+      return Response.json({ ok: false, message: 'Choose approve, reject, or rollback.' }, { status: 400 });
     }
 
     const proposal = db.prepare(`
