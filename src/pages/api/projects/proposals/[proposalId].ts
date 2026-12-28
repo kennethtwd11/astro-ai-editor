@@ -1,8 +1,8 @@
 import type { APIRoute } from 'astro';
-import db from '../../../../../lib/server/db';
-import { getSessionUser, SESSION_COOKIE } from '../../../../../lib/server/session';
-import { readEditableProjectFiles, resolveWorkspace, writeApprovedProjectFile } from '../../../../../lib/server/project-files';
-import { logger } from '../../../../../lib/server/logger';
+import db from '../../../../lib/server/db';
+import { getSessionUser, SESSION_COOKIE } from '../../../../lib/server/session';
+import { readEditableProjectFiles, resolveWorkspace, writeApprovedProjectFile } from '../../../../lib/server/project-files';
+import { logger } from '../../../../lib/server/logger';
 
 export const prerender = process.env.GITHUB_PAGES === 'true';
 
