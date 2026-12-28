@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve, sep, isAbsolute } from 'node:path';
 import db from '../../../lib/server/db';
 import { getSessionUser, SESSION_COOKIE } from '../../../lib/server/session';
@@ -45,7 +45,16 @@ export const POST: APIRoute = async ({ request, cookies, url, locals }) => {
       throw new Error('Generated workspace path is outside the configured drafts root.');
     }
 
-    await mkdir(resolve(root, user.id), { recursive: true });
+    await mkdir(root, { recursive: true });
+    const rootInfo = await lstat(root);
+    if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new Error('Drafts root is not a safe directory.');
+    const userDirectory = resolve(root, user.id);
+    try { await mkdir(userDirectory, { recursive: false }); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+    const userDirectoryInfo = await lstat(userDirectory);
+    if (userDirectoryInfo.isSymbolicLink() || !userDirectoryInfo.isDirectory()) throw new Error('Customer workspace directory is not safe.');
     await mkdir(workspacePath, { recursive: false });
     await mkdir(resolve(workspacePath, 'src/pages'), { recursive: true });
     await mkdir(resolve(workspacePath, 'src/styles'), { recursive: true });
