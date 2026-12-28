@@ -27,12 +27,12 @@ const auditRows = db.prepare(`
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex,nofollow" />
-  <title>System settings | Astro AI Editor</title>
+  <title>System settings | {settings['general.app_name']}</title>
 </head>
 <body>
   <main>
     <header>
-      <div><a class="brand" href="/dashboard/">Astro AI Editor</a><span class="crumb"> / Administration</span></div>
+      <div><a class="brand" href="/dashboard/">{settings['general.app_name']}</a><span class="crumb"> / Administration</span></div>
       <a href="/dashboard/">← Dashboard</a>
     </header>
     <section class="intro">
