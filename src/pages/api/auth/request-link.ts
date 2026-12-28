@@ -88,7 +88,11 @@ export const POST: APIRoute = async ({ request, url, locals, clientAddress }) =>
     magicTokenId = randomUUID();
     db.prepare('INSERT INTO magic_login_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(magicTokenId, user.id, hashToken(token), now + magicLinkTtlSeconds, now);
-    const link = new URL(`${import.meta.env.BASE_URL}api/auth/verify-link`, url.origin);
+    const configuredOrigin = process.env.APP_URL ? new URL(process.env.APP_URL) : url;
+    if (import.meta.env.PROD && configuredOrigin.protocol !== 'https:') {
+      throw new Error('APP_URL must use HTTPS in production.');
+    }
+    const link = new URL(`${import.meta.env.BASE_URL}api/auth/verify-link`, configuredOrigin);
     link.searchParams.set('token', token);
     await sendMagicLink(email, link.toString());
 
