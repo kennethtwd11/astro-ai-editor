@@ -11,7 +11,8 @@
     "check": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs check",
     "create-admin": "node --env-file-if-exists=.env --import tsx scripts/create-admin.ts",
     "prune-drafts": "node --env-file-if-exists=.env --import tsx scripts/prune-drafts.ts",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts",
+    "backup": "node --env-file-if-exists=.env --import tsx scripts/backup.ts"
   },
   "dependencies": {
     "@astrojs/node": "^11.2.2",
