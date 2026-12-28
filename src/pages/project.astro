@@ -1,0 +1,136 @@
+---
+import db from '../lib/server/db';
+import { getSessionUser, SESSION_COOKIE } from '../lib/server/session';
+import { getSettings } from '../lib/server/settings';
+import { readEditableProjectFiles } from '../lib/server/project-files';
+
+export const prerender = process.env.GITHUB_PAGES === 'true';
+
+const user = getSessionUser(Astro.cookies.get(SESSION_COOKIE)?.value);
+if (!user && !import.meta.env.DEV) return Astro.redirect('/login/');
+const appName = getSettings()['general.app_name'];
+const projectId = Astro.url.searchParams.get('id') ?? '';
+const project = user && projectId
+  ? db.prepare("SELECT id, title, status, workspace_path, updated_at FROM drafts WHERE id = ? AND user_id = ? AND status != 'archived'")
+      .get(projectId, user.id) as { id: string; title: string; status: string; workspace_path: string; updated_at: number } | undefined
+  : undefined;
+if (user && !project) return new Response('Project not found.', { status: 404 });
+const files = project ? await readEditableProjectFiles(project.workspace_path) : null;
+const proposals = project && user
+  ? db.prepare(`SELECT id, file_path, old_content, new_content, status, created_at
+      FROM file_change_proposals WHERE draft_id = ? AND user_id = ?
+      ORDER BY created_at DESC LIMIT 20`).all(project.id, user.id) as
+      { id: string; file_path: string; old_content: string; new_content: string; status: string; created_at: number }[]
+  : [];
+const aiEnabled = Boolean(process.env.AI_API_KEY);
+const usageDay = new Date().toISOString().slice(0, 10);
+const usage = user
+  ? db.prepare('SELECT request_count FROM ai_usage WHERE user_id = ? AND usage_day = ?')
+      .get(user.id, usageDay) as { request_count: number } | undefined
+  : undefined;
+const dailyLimit = getSettings()['ai.requests_per_day'];
+---
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex,nofollow" /><title>{project?.title ?? 'Project'} | {appName}</title></head>
+<body>
+  <main>
+    <header><a href="/dashboard/" class="brand">{appName}</a><a href="/dashboard/">← All projects</a></header>
+    {project && files ? <>
+      <section class="intro"><p class="eyebrow">PROJECT WORKSPACE</p><h1>{project.title}</h1><p class="muted">Draft only · Last updated {new Date(project.updated_at * 1000).toLocaleString()}</p></section>
+      <section class="notice"><strong>Safe editing mode</strong><p>AI suggestions are saved as proposals. They are not applied until you approve them, and approval changes this draft only. No live website is connected.</p></section>
+
+      <section class="card">
+        <div class="card-heading"><div><p class="eyebrow">AI ASSISTANT</p><h2>Describe a change</h2></div><span class="tag">{aiEnabled ? 'AI configured' : 'AI key required'}</span></div>
+        {aiEnabled ? <>
+          <form id="ai-form">
+            <label for="prompt">What would you like to change?</label>
+            <textarea id="prompt" name="prompt" maxlength="4000" rows="4" required placeholder="Example: Make the homepage more modern, add a clear call-to-action, and use a calm blue color palette."></textarea>
+            <div class="form-footer"><small class="muted">Daily requests: {usage?.request_count ?? 0} / {dailyLimit}</small><button id="ai-submit" type="submit">Generate proposal</button></div>
+          </form>
+          <p id="ai-message" class="message" role="status" aria-live="polite"></p>
+        </> : <p class="muted">Set AI_API_KEY in the Node.js hosting environment to enable AI suggestions. The key is never shown in this dashboard.</p>}
+      </section>
+
+      <section class="card">
+        <div class="card-heading"><div><p class="eyebrow">REVIEW</p><h2>AI proposals</h2></div><span class="tag">{proposals.filter((p) => p.status === 'pending').length} awaiting review</span></div>
+        {proposals.length ? <div class="proposal-list">{proposals.map((proposal) => <article class="proposal">
+          <div class="proposal-head"><div><strong>{proposal.file_path}</strong><small>Created {new Date(proposal.created_at * 1000).toLocaleString()}</small></div><span class:list={['status', proposal.status]}>{proposal.status}</span></div>
+          <details><summary>Review proposed file content</summary><div class="code-columns"><div><small>Current version</small><pre>{proposal.old_content}</pre></div><div><small>Proposed version</small><pre>{proposal.new_content}</pre></div></div></details>
+          {proposal.status === 'pending' && <div class="review-actions"><button class="approve" data-proposal-id={proposal.id} data-action="approve">Approve draft change</button><button class="reject" data-proposal-id={proposal.id} data-action="reject">Reject</button></div>}
+        </article>)}</div> : <p class="muted">No AI proposals yet. Describe a change above to generate one.</p>}
+        <p id="review-message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card">
+        <p class="eyebrow">SOURCE FILES</p><h2>Current draft files</h2>
+        {#each [] as unused}{/each}
+        <details><summary>src/pages/index.astro</summary><pre class="source">{files['src/pages/index.astro']}</pre></details>
+        <details><summary>src/styles/global.css</summary><pre class="source">{files['src/styles/global.css']}</pre></details>
+      </section>
+      <section class="notice preview"><strong>Visual preview and publishing</strong><p>Not enabled yet. Customer code will only be built in a separate sandbox with resource limits. Publishing will require a separate explicit approval step.</p></section>
+    </> : <section class="card"><h1>Project workspace preview</h1><p class="muted">Sign in on the Node.js host to open a customer project.</p></section>}
+  </main>
+</body>
+</html>
+<script>
+  const projectId = new URLSearchParams(window.location.search).get('id');
+  const aiForm = document.querySelector<HTMLFormElement>('#ai-form');
+  const aiButton = document.querySelector<HTMLButtonElement>('#ai-submit');
+  const aiMessage = document.querySelector<HTMLParagraphElement>('#ai-message');
+  aiForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!projectId || !aiForm || !aiButton || !aiMessage) return;
+    const prompt = new FormData(aiForm).get('prompt');
+    aiButton.disabled = true;
+    aiButton.textContent = 'Thinking…';
+    aiMessage.textContent = '';
+    try {
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/ai-edit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.message ?? 'Unable to generate proposal.');
+      aiMessage.textContent = result.message ?? 'Proposal created.';
+      aiMessage.className = 'message success';
+      window.location.reload();
+    } catch (error) {
+      aiMessage.textContent = error instanceof Error ? error.message : 'Unable to generate proposal.';
+      aiMessage.className = 'message error';
+    } finally {
+      aiButton.disabled = false;
+      aiButton.textContent = 'Generate proposal';
+    }
+  });
+
+  const reviewMessage = document.querySelector<HTMLParagraphElement>('#review-message');
+  document.querySelectorAll<HTMLButtonElement>('[data-proposal-id]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const proposalId = button.dataset.proposalId;
+      const action = button.dataset.action;
+      if (!proposalId || !action || !reviewMessage) return;
+      button.disabled = true;
+      try {
+        const response = await fetch(`/api/projects/proposals/${encodeURIComponent(proposalId)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.message ?? 'Unable to review proposal.');
+        reviewMessage.textContent = result.message ?? `Proposal ${action}d.`;
+        reviewMessage.className = 'message success';
+        window.location.reload();
+      } catch (error) {
+        reviewMessage.textContent = error instanceof Error ? error.message : 'Unable to review proposal.';
+        reviewMessage.className = 'message error';
+        button.disabled = false;
+      }
+    });
+  });
+</script>
+<style>
+:global(*){box-sizing:border-box}:global(body){margin:0;background:#f3f6f3;color:#17251d;font-family:Inter,system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:28px 22px 60px}header{display:flex;justify-content:space-between;align-items:center;font-size:.9rem}a{color:#426b53;text-decoration:none}.brand{font-weight:800;color:#176b43}.intro{padding:48px 0 16px}.eyebrow{font-size:.7rem;letter-spacing:.14em;color:#39805a;font-weight:750}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:.35rem 0}h2{font-size:1.25rem;margin:.2rem 0}.muted{color:#718077;line-height:1.6}.notice,.card{background:#fff;border:1px solid #e0e9e2;border-radius:13px;padding:22px;margin:14px 0}.notice{background:#f8faf8}.notice p{color:#718077;line-height:1.6;margin:.45rem 0 0}.card-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.tag,.status{font-size:.76rem;color:#597362;background:#f0f5f1;padding:6px 10px;border-radius:99px;white-space:nowrap}.tag{margin-left:auto}label{display:block;font-weight:650;font-size:.9rem;margin-bottom:8px}textarea{display:block;width:100%;resize:vertical;border:1px solid #d5e0d7;border-radius:9px;padding:12px;font:inherit;line-height:1.5}button{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:650;cursor:pointer}button:disabled{opacity:.6;cursor:wait}.form-footer,.review-actions{display:flex;align-items:center;gap:10px;margin-top:13px}.form-footer{justify-content:space-between}.form-footer button,.approve{background:#176b43;color:#fff}.reject{background:#f5eeed;color:#93473e}.message{min-height:1rem;font-size:.85rem;margin:.7rem 0 0}.success{color:#176b43}.error{color:#a33b32}.proposal-list{display:grid;gap:12px}.proposal{border:1px solid #e6ece7;border-radius:10px;padding:14px}.proposal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.proposal-head strong,.proposal-head small{display:block}.proposal-head small{font-size:.75rem;color:#849188;margin-top:5px}.status.approved{color:#176b43;background:#eaf4ed}.status.rejected{color:#93473e;background:#f7efee}.status.applying{color:#87652d;background:#fbf5e8}details{margin-top:13px}summary{cursor:pointer;color:#426b53;font-size:.85rem;font-weight:650}.code-columns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.code-columns small{color:#718077}.code-columns pre,.source{max-height:380px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7f5;border:1px solid #e3eae4;border-radius:8px;padding:12px;font: .75rem/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}.source{margin-top:8px}.preview{margin-top:18px}
+@media(max-width:680px){.code-columns{grid-template-columns:1fr}.form-footer{align-items:stretch;flex-direction:column}.form-footer button{min-height:44px}.card-heading{align-items:flex-start;flex-direction:column}.tag{margin-left:0}}
+</style>
