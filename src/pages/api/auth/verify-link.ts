@@ -67,7 +67,7 @@ export const POST: APIRoute = async ({ request, url, cookies, redirect }) => {
     secure: import.meta.env.PROD,
     sameSite: 'lax',
     path: '/',
-    maxAge: 24 * 60 * 60
+    maxAge: Math.max(1, session.expiresAt - now)
   });
   return redirect('/dashboard/', 302);
 };
