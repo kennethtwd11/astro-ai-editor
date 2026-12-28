@@ -57,6 +57,7 @@ Required:
 - SESSION_SECRET: a random secret of at least 32 characters. It is used to HMAC client IP addresses before storing rate-limit records.
 - DATABASE_PATH: a persistent SQLite file path.
 - DRAFTS_ROOT: a persistent directory for customer project workspaces.
+- BACKUP_ROOT: a separate persistent directory for database and draft backups (default: ./storage/backups).
 - SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM: SMTP delivery details.
 
 Optional:
@@ -82,6 +83,7 @@ npm run test
 npm run check
 npm audit
 npm run build
+npm run backup
 npm run start
 ~~~
 
@@ -116,13 +118,16 @@ Use a persistent writable volume for both the SQLite database and customer draft
 
 ## Draft cleanup
 
-Schedule this command daily on the Node.js host:
+Schedule these commands daily on the Node.js host:
 
 ~~~bash
+npm run backup
 npm run prune-drafts
 ~~~
 
-It archives projects with no recorded activity for the configured retention period and removes their workspace directories. The default is seven days. The editor routes must update project activity when a user edits or uploads content; login alone must not extend project lifetime.
+The backup command uses SQLite's online backup API and copies the customer draft directory into a timestamped folder under BACKUP_ROOT. Keep backups off the same disk if possible and periodically test restoring them.
+
+The cleanup command archives projects with no recorded activity for the configured retention period and removes their workspace directories. The default is seven days. The editor routes update project activity when an AI proposal is generated or approved; login alone does not extend project lifetime.
 
 ## GitHub Pages preview
 
