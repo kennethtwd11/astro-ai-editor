@@ -1,85 +1,123 @@
 # Astro AI Editor
 
-A separate customer portal for AI-assisted Astro website editing. Customer changes are intended to remain in isolated drafts and must not affect the live website until approval.
+A separate customer portal for AI-assisted Astro website editing. Customer projects live in isolated draft workspaces and are not connected to live websites.
 
 ## Current foundation
 
-- Astro 5 with Node standalone adapter for production.
+- Astro 7.5.3 with the Node.js standalone adapter.
+- Node.js 22.12.0 or newer.
 - Static GitHub Pages preview build.
-- SQLite database for users, one-time login tokens, sessions, and draft metadata.
+- SQLite database with users, roles, settings, settings audit history, one-time login tokens, sessions, IP rate limits, and project metadata.
 - Password hashing with Node.js scrypt.
-- Email magic-link flow: one-time token, 15-minute expiry, 24-hour session cookie.
-- Initial account bootstrap command.
-- Seven-day inactive draft cleanup script (keeps archive metadata).
+- One-time email sign-in links with explicit confirmation before token consumption.
+- IP and per-account sign-in rate limits.
+- Configurable session duration, magic-link expiry, project limits, draft retention, AI provider defaults, and application name.
+- Administrator dashboard for settings and customer account creation.
+- Customer dashboard for creating isolated Astro starter projects.
+- Structured JSON logs with request IDs and a live database health endpoint.
+- Automated settings tests and dependency audit in GitHub Actions.
 
-The editor, AI file operations, isolated preview builder, project connection, and approval-gated publishing are not implemented yet. Do not connect this portal to a live customer website until those controls are built and tested.
+The AI provider execution, AI file editing, existing-site import, isolated preview builder, and approval-gated publishing are not implemented yet. Do not connect this portal to a live customer website or enable publishing until those controls are built and tested.
 
 ## Local development
 
-Requires Node.js 22 or later and a working native build environment for `better-sqlite3`.
+Requires Node.js 22.12.0 or later and a working native build environment for better-sqlite3.
 
-```bash
+~~~bash
+cp .env.example .env
 npm install
 npm run dev
-```
+~~~
 
-## Initial customer account
+## Initial administrator account
 
-Set these values in the server environment only (never commit a real `.env` file):
+Set these values in the private .env file or hosting environment:
 
-- `INITIAL_ADMIN_EMAIL`
-- `INITIAL_ADMIN_PASSWORD` (minimum 12 characters)
+- INITIAL_ADMIN_EMAIL
+- INITIAL_ADMIN_PASSWORD (minimum 12 characters)
 
 Then run once:
 
-```bash
+~~~bash
 npm run create-admin
-```
+~~~
 
-The command refuses to overwrite an existing account. Remove the bootstrap variables from the environment after account creation.
+The command creates an administrator account and refuses to overwrite an existing email. Remove the bootstrap variables after account creation. Create customer accounts later from **Dashboard → System settings → Customer accounts**.
 
-## Required production environment
+## Production environment
 
-Copy `.env.example` to a private `.env` file on the Node.js host and set real values:
+Copy .env.example to .env on the Node.js host, or set the same values in the hosting control panel. Never commit the real file.
 
-- `APP_URL`: public HTTPS origin of the portal.
-- `SESSION_SECRET`: generate a long random secret (the current session implementation uses opaque random tokens; keep this secret reserved for upcoming signed preview links).
-- `DATABASE_PATH`: persistent SQLite file path.
-- `DRAFTS_ROOT`: persistent draft workspace root.
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`: SMTP delivery details.
+Required:
 
-Do not use GitHub Pages as the production host. GitHub Pages is static and cannot run the Node API routes, database, or email delivery.
+- APP_URL: the public HTTPS origin of the portal, for example https://portal.example.com.
+- SESSION_SECRET: a random secret of at least 32 characters. It is used to HMAC client IP addresses before storing rate-limit records.
+- DATABASE_PATH: a persistent SQLite file path.
+- DRAFTS_ROOT: a persistent directory for customer project workspaces.
+- SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM: SMTP delivery details.
+
+Optional:
+
+- LOG_LEVEL: debug, info, warn, or error.
+- AI_API_KEY: reserved for the AI provider integration, which is not enabled yet.
+- INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD: first-run bootstrap only.
+
+Generate a session secret with:
+
+~~~bash
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+~~~
+
+The application loads .env automatically for start, create-admin, and prune-drafts using Node's --env-file-if-exists option. Hosting-panel environment variables can also be used.
 
 ## Production build and start
 
-```bash
+~~~bash
 npm install
+npm run test
 npm run check
+npm audit
 npm run build
 npm run start
-```
+~~~
 
-The Node adapter standalone server is generated under `dist/server/`. Keep the process running with your host's process manager (for example, PM2), configure HTTPS at the reverse proxy, and ensure the `storage` directory is writable and backed up. Use a persistent volume; do not place the SQLite database on an ephemeral deployment filesystem.
+The standalone Node server is generated under dist/server/. The included PM2 configuration starts one process on 127.0.0.1:4321:
+
+~~~bash
+pm2 start ecosystem.config.cjs
+pm2 save
+pm2 startup
+~~~
+
+Configure the hosting reverse proxy (for example, Nginx) to forward HTTPS requests to 127.0.0.1:4321. Keep HTTPS enabled and preserve the original client address for application-level IP rate limiting. Configure an additional rate limit at the reverse proxy.
+
+Use a persistent writable volume for both the SQLite database and customer drafts. Back up the database and draft directory together. Do not use an ephemeral deployment filesystem. Keep one PM2 application instance while using the local SQLite database.
+
+## Health and logs
+
+- Live health check: /api/health (returns HTTP 200 when SQLite is reachable, otherwise 503).
+- Application logs are structured JSON written to stdout/stderr and include a request ID for troubleshooting.
+- Do not expose log files publicly. Never log passwords, magic-link tokens, cookies, authorization headers, or request bodies.
 
 ## Draft cleanup
 
-Schedule this command daily on the Node host:
+Schedule this command daily on the Node.js host:
 
-```bash
+~~~bash
 npm run prune-drafts
-```
+~~~
 
-It removes workspace directories for drafts with no recorded activity for seven days and marks the database records as archived. The title and dates remain for history. Draft activity must be updated by the future editor routes when a user actually edits, uploads, or chats; login alone must not extend a draft's lifetime.
+It archives projects with no recorded activity for the configured retention period and removes their workspace directories. The default is seven days. The editor routes must update project activity when a user edits or uploads content; login alone must not extend project lifetime.
 
 ## GitHub Pages preview
 
-The workflow builds with `GITHUB_PAGES=true`. This is only a visual/static preview. Authentication and API functions are unavailable there. The production Node build uses the server adapter and must be deployed separately.
+GitHub Pages is only a static visual preview. It cannot run the Node API routes, SQLite database, authentication, or email delivery. Production must run on the Node.js host.
 
-## Security notes
+## Security boundaries
 
 - Never commit SMTP credentials, AI keys, session secrets, or customer passwords.
-- Do not log passwords, magic tokens, cookies, authorization headers, or uploaded content.
-- Do not grant an AI model unrestricted shell access.
-- Validate every project-relative path and isolate every customer's workspace.
-- Publishing must require an explicit customer approval step.
-- Add rate limiting at the reverse proxy as well as application-level controls before public production use.
+- Never give an AI model unrestricted shell access.
+- Customer workspace paths must be validated and isolated.
+- Build customer projects only in a separate sandbox with resource limits and no access to application secrets.
+- Publishing must require explicit customer approval.
+- Do not connect a live customer website until project import, sandboxed preview, rollback, and approval controls are complete.
