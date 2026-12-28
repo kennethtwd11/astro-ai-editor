@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { lstat, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import db from '../../../lib/server/db';
 import { getSessionUser, SESSION_COOKIE } from '../../../lib/server/session';
 import { resolveSafeWorkspaceDirectory } from '../../../lib/server/project-files';
