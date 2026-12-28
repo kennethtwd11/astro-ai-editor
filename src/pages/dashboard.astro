@@ -32,6 +32,16 @@ const drafts = user
       <p id="project-message" class="message" role="status" aria-live="polite"></p>
       {drafts.length ? <div class="project-list">{drafts.map((draft) => <article class="project-card"><a class="project-open" href={`/project/?id=${draft.id}`}><div class="project-icon">⌘</div><div class="project-info"><strong>{draft.title}</strong><p class="muted">Updated {new Date(draft.updated_at * 1000).toLocaleString()}</p></div><span class="status">{draft.status}</span></a><button class="archive-button" type="button" data-project-id={draft.id}>Archive</button></article>)}</div> : <div class="empty"><strong>No projects yet</strong><p class="muted">Create your first website project. It will be kept separate from your live site.</p></div>}
     </section>}
+    {user && <section class="password-card">
+      <h2>Change your password</h2>
+      <p class="muted">Use at least 12 characters. Changing your password signs out other active sessions.</p>
+      <form id="password-form">
+        <label>Current password<input type="password" name="currentPassword" autocomplete="current-password" required /></label>
+        <label>New password<input type="password" name="newPassword" minlength="12" maxlength="1024" autocomplete="new-password" required /></label>
+        <button id="password-button" type="submit">Update password</button>
+      </form>
+      <p id="password-message" class="message" role="status" aria-live="polite"></p>
+    </section>}
     <section class="editor-notice"><div><strong>AI editor and publishing</strong><p class="muted">The isolated project foundation is being prepared. AI file editing, preview builds, and approval-gated publishing will be enabled only after their safety checks are complete.</p></div><span class="tag">In development</span></section>
   </main>
 </body>
@@ -58,6 +68,39 @@ const drafts = user
         button.textContent = 'Archive';
       }
     });
+  });
+
+  const passwordForm = document.querySelector<HTMLFormElement>('#password-form');
+  const passwordButton = document.querySelector<HTMLButtonElement>('#password-button');
+  const passwordMessage = document.querySelector<HTMLParagraphElement>('#password-message');
+  passwordForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!passwordForm || !passwordButton || !passwordMessage) return;
+    const data = new FormData(passwordForm);
+    passwordButton.disabled = true;
+    passwordButton.textContent = 'Updating…';
+    passwordMessage.textContent = '';
+    try {
+      const response = await fetch('/api/account/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: data.get('currentPassword'),
+          newPassword: data.get('newPassword')
+        })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.message ?? 'Unable to update password.');
+      passwordForm.reset();
+      passwordMessage.textContent = result.message ?? 'Password updated.';
+      passwordMessage.className = 'message success';
+    } catch (error) {
+      passwordMessage.textContent = error instanceof Error ? error.message : 'Unable to update password.';
+      passwordMessage.className = 'message error';
+    } finally {
+      passwordButton.disabled = false;
+      passwordButton.textContent = 'Update password';
+    }
   });
 
   const form = document.querySelector<HTMLFormElement>('#create-project');
@@ -89,6 +132,6 @@ const drafts = user
   });
 </script>
 <style>
-:global(*){box-sizing:border-box}:global(body){margin:0;background:#f3f6f3;color:#17251d;font-family:Inter,system-ui,sans-serif}main{max-width:920px;margin:auto;padding:28px 22px 60px}header{display:flex;align-items:center;justify-content:space-between}header a{font-weight:750;color:#176b43;text-decoration:none}button{border:1px solid #d5e0d7;background:white;border-radius:8px;padding:10px 14px;color:#33483a;font:inherit;cursor:pointer}button:disabled{opacity:.6}.intro{padding-top:55px}.eyebrow{font-size:.72rem;letter-spacing:.14em;font-weight:750;color:#39805a}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:.4rem 0}h2{font-size:1.4rem;margin:.25rem 0}.muted{color:#718077;line-height:1.6}.panel,.editor-notice{display:flex;align-items:center;gap:20px;background:white;border:1px solid #e0e9e2;border-radius:14px;padding:22px;margin-top:16px}.number{font-size:2rem;font-weight:750;color:#176b43}.tag{margin-left:auto;color:#597362;font-size:.8rem;white-space:nowrap}.projects{padding-top:44px}.section-heading{display:flex;align-items:center;justify-content:space-between}.create-form{display:flex;gap:10px;margin:18px 0 4px}.create-form input{flex:1;min-width:0;border:1px solid #d5e0d7;border-radius:8px;padding:0 13px;min-height:44px;font:inherit}.create-form button{background:#176b43;color:white;border-color:#176b43;font-weight:650}.message{font-size:.85rem;min-height:1.2rem}.error{color:#a33b32}.project-list{display:grid;gap:10px;margin-top:12px}.project-card{display:flex;align-items:center;gap:14px;background:white;border:1px solid #e0e9e2;border-radius:12px;padding:16px}.project-open{display:flex;align-items:center;gap:14px;flex:1;min-width:0;text-decoration:none;color:inherit}.archive-button{font-size:.78rem;padding:7px 10px;background:#f5eeed;color:#93473e;border:1px solid #eadbd9}.project-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#edf5ef;color:#176b43;font-weight:800}.project-info{flex:1;min-width:0}.project-info p{font-size:.78rem;margin:4px 0 0}.status{font-size:.75rem;color:#597362;background:#f0f5f1;padding:5px 9px;border-radius:99px}.empty{padding:24px;background:#fff;border:1px dashed #cddbd0;border-radius:12px;margin-top:12px}.empty p{margin-bottom:0}.editor-notice{margin-top:32px;align-items:flex-start}.editor-notice p{margin-bottom:0}.editor-notice .tag{padding-top:3px}
+:global(*){box-sizing:border-box}:global(body){margin:0;background:#f3f6f3;color:#17251d;font-family:Inter,system-ui,sans-serif}main{max-width:920px;margin:auto;padding:28px 22px 60px}header{display:flex;align-items:center;justify-content:space-between}header a{font-weight:750;color:#176b43;text-decoration:none}button{border:1px solid #d5e0d7;background:white;border-radius:8px;padding:10px 14px;color:#33483a;font:inherit;cursor:pointer}button:disabled{opacity:.6}.intro{padding-top:55px}.eyebrow{font-size:.72rem;letter-spacing:.14em;font-weight:750;color:#39805a}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:.4rem 0}h2{font-size:1.4rem;margin:.25rem 0}.muted{color:#718077;line-height:1.6}.panel,.editor-notice{display:flex;align-items:center;gap:20px;background:white;border:1px solid #e0e9e2;border-radius:14px;padding:22px;margin-top:16px}.number{font-size:2rem;font-weight:750;color:#176b43}.tag{margin-left:auto;color:#597362;font-size:.8rem;white-space:nowrap}.projects{padding-top:44px}.section-heading{display:flex;align-items:center;justify-content:space-between}.create-form{display:flex;gap:10px;margin:18px 0 4px}.create-form input{flex:1;min-width:0;border:1px solid #d5e0d7;border-radius:8px;padding:0 13px;min-height:44px;font:inherit}.create-form button{background:#176b43;color:white;border-color:#176b43;font-weight:650}.message{font-size:.85rem;min-height:1.2rem}.error{color:#a33b32}.project-list{display:grid;gap:10px;margin-top:12px}.project-card{display:flex;align-items:center;gap:14px;background:white;border:1px solid #e0e9e2;border-radius:12px;padding:16px}.project-open{display:flex;align-items:center;gap:14px;flex:1;min-width:0;text-decoration:none;color:inherit}.archive-button{font-size:.78rem;padding:7px 10px;background:#f5eeed;color:#93473e;border:1px solid #eadbd9}.project-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#edf5ef;color:#176b43;font-weight:800}.project-info{flex:1;min-width:0}.project-info p{font-size:.78rem;margin:4px 0 0}.status{font-size:.75rem;color:#597362;background:#f0f5f1;padding:5px 9px;border-radius:99px}.password-card{background:#fff;border:1px solid #e0e9e2;border-radius:14px;padding:22px;margin-top:24px}.password-card h2{margin:0 0 6px}.password-card form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end}.password-card label{display:grid;gap:7px;font-size:.86rem;font-weight:650}.password-card input{width:100%;min-height:42px;padding:8px 10px;border:1px solid #d7e1d9;border-radius:7px;background:#fff;color:#17251d;font:inherit}.password-card button{min-height:42px;background:#176b43;color:#fff;border-color:#176b43;font-weight:650;margin-bottom:12px}.empty{padding:24px;background:#fff;border:1px dashed #cddbd0;border-radius:12px;margin-top:12px}.empty p{margin-bottom:0}.editor-notice{margin-top:32px;align-items:flex-start}.editor-notice p{margin-bottom:0}.editor-notice .tag{padding-top:3px}
 @media(max-width:600px){.project-card{align-items:flex-start;flex-wrap:wrap}.project-open{width:100%}.archive-button{margin-left:auto}.create-form{flex-direction:column}.create-form button{min-height:44px}.project-card{align-items:flex-start}.status{margin-left:auto}.editor-notice{flex-direction:column}.editor-notice .tag{margin-left:0}}
 </style>
