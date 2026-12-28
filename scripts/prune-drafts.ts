@@ -1,11 +1,12 @@
 import db from '../src/lib/server/db';
 import { logger } from '../src/lib/server/logger';
+import { getSettings } from '../src/lib/server/settings';
 import { lstat, rm } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 const root = resolve(process.env.DRAFTS_ROOT ?? './storage/drafts');
 const now = Math.floor(Date.now() / 1000);
-const cutoff = now - 7 * 24 * 60 * 60;
+const cutoff = now - getSettings()['projects.draft_retention_days'] * 24 * 60 * 60;
 const stale = db.prepare("SELECT id, workspace_path FROM drafts WHERE status != 'archived' AND last_activity_at < ?").all(cutoff) as
   { id: string; workspace_path: string }[];
 
