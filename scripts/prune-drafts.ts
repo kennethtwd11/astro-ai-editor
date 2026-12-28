@@ -42,9 +42,12 @@ for (const draft of stale) {
 const expiredSessions = db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(now).changes;
 const oldMagicTokens = db.prepare('DELETE FROM magic_login_tokens WHERE expires_at <= ? OR (used_at IS NOT NULL AND used_at < ?)')
   .run(now, now - 24 * 60 * 60).changes;
+const oldRateLimitRows = db.prepare('DELETE FROM auth_ip_rate_limits WHERE updated_at < ?')
+  .run(now - 24 * 60 * 60).changes;
 
 logger.info('maintenance.prune.completed', {
   archivedDrafts: archived,
   expiredSessions,
-  removedMagicTokens: oldMagicTokens
+  removedMagicTokens: oldMagicTokens,
+  removedRateLimitRows: oldRateLimitRows
 });
