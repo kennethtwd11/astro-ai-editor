@@ -5,7 +5,7 @@ const isGitHubPages = process.env.GITHUB_PAGES === 'true';
 
 export default defineConfig({
   site: isGitHubPages ? 'https://kennethtwd11.github.io' : undefined,
-  base: isGitHubPages ? '/astro-ai-editor' : '/',
+  base: isGitHubPages ? '/astro-ai-editor/' : '/',
   output: isGitHubPages ? 'static' : 'server',
   ...(isGitHubPages ? {} : {
     adapter: node({
