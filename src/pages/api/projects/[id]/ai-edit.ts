@@ -8,6 +8,7 @@ import { readEditableProjectFiles, resolveWorkspace, EDITABLE_PROJECT_FILES } fr
 import { logger } from '../../../../lib/server/logger';
 
 export const prerender = process.env.GITHUB_PAGES === 'true';
+export function getStaticPaths() { return []; }
 
 function parseChanges(raw: string): { path: string; content: string }[] {
   const cleaned = raw.trim().replace(/^\u0060\u0060\u0060(?:json)?\s*/i, '').replace(/\s*\u0060\u0060\u0060$/, '');
@@ -61,6 +62,9 @@ export const POST: APIRoute = async ({ request, cookies, params, url, locals }) 
       .get(projectId, user.id) as { id: string; workspace_path: string } | undefined;
     if (!project) return Response.json({ ok: false, message: 'Project not found.' }, { status: 404 });
 
+    if (!process.env.AI_API_KEY) {
+      return Response.json({ ok: false, message: 'AI provider is not configured on the server.' }, { status: 503 });
+    }
     const settings = getSettings();
     const usageDay = new Date().toISOString().slice(0, 10);
     const reserveRequest = db.transaction(() => {
