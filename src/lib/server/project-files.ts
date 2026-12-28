@@ -32,16 +32,34 @@ export function resolveEditablePath(workspacePath: string, filePath: string): st
   return target;
 }
 
-async function assertRegularFile(path: string): Promise<void> {
-  const info = await lstat(path);
-  if (info.isSymbolicLink() || !info.isFile()) throw new Error('Project file is not a regular file.');
+async function assertSafeFilePath(workspacePath: string, filePath: string): Promise<string> {
+  const workspace = resolveWorkspace(workspacePath);
+  const workspaceInfo = await lstat(workspace);
+  if (workspaceInfo.isSymbolicLink() || !workspaceInfo.isDirectory()) {
+    throw new Error('Project workspace is not a safe directory.');
+  }
+  const target = resolveEditablePath(workspace, filePath);
+  const rel = relative(workspace, target);
+  const segments = rel.split(sep);
+  let current = workspace;
+  for (const segment of segments.slice(0, -1)) {
+    current = resolve(current, segment);
+    const info = await lstat(current);
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      throw new Error('Project path contains an unsafe directory.');
+    }
+  }
+  const fileInfo = await lstat(target);
+  if (fileInfo.isSymbolicLink() || !fileInfo.isFile()) {
+    throw new Error('Project file is not a regular file.');
+  }
+  return target;
 }
 
 export async function readEditableProjectFiles(workspacePath: string): Promise<Record<EditableProjectFile, string>> {
   const result = {} as Record<EditableProjectFile, string>;
   for (const filePath of EDITABLE_PROJECT_FILES) {
-    const target = resolveEditablePath(workspacePath, filePath);
-    await assertRegularFile(target);
+    const target = await assertSafeFilePath(workspacePath, filePath);
     const info = await lstat(target);
     if (info.size > 30_000) throw new Error('Project source file exceeds the editor context limit.');
     result[filePath] = await readFile(target, 'utf8');
@@ -51,11 +69,8 @@ export async function readEditableProjectFiles(workspacePath: string): Promise<R
 
 export async function writeApprovedProjectFile(workspacePath: string, filePath: string, content: string): Promise<void> {
   if (content.length > 30_000) throw new Error('Proposed project file exceeds the size limit.');
-  const target = resolveEditablePath(workspacePath, filePath);
+  const target = await assertSafeFilePath(workspacePath, filePath);
   const parent = resolve(target, '..');
-  const parentInfo = await lstat(parent);
-  if (parentInfo.isSymbolicLink() || !parentInfo.isDirectory()) throw new Error('Project directory is not safe.');
-  await assertRegularFile(target);
 
   const temporary = resolve(parent, `.${randomUUID()}.tmp`);
   await writeFile(temporary, content, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
