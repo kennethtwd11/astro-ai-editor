@@ -94,6 +94,6 @@ export function getEnvironmentStatus() {
     smtp: Boolean(process.env.SMTP_HOST && process.env.SMTP_PORT && process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.SMTP_FROM),
     aiApiKey: hasStoredSecret('ai.api_key') || Boolean(process.env.AI_API_KEY),
     appUrl: Boolean(process.env.APP_URL),
-    githubApp: ['github.app_id', 'github.installation_id', 'github.private_key'].every((key) => hasStoredSecret(key)) || Boolean(process.env.GITHUB_APP_ID && process.env.GITHUB_APP_INSTALLATION_ID && process.env.GITHUB_APP_PRIVATE_KEY)
+    githubApp: (hasStoredSecret('github.app_id') || Boolean(process.env.GITHUB_APP_ID)) && (hasStoredSecret('github.installation_id') || Boolean(process.env.GITHUB_APP_INSTALLATION_ID)) && (hasStoredSecret('github.private_key') || Boolean(process.env.GITHUB_APP_PRIVATE_KEY))
   };
 }
