@@ -36,12 +36,6 @@ export const POST: APIRoute = async ({ request, cookies, url, locals }) => {
     if (!title || title.length > 80) return Response.json({ ok: false, message: 'Enter a project name (1–80 characters).' }, { status: 400 });
 
     const settings = getSettings();
-    const current = db.prepare("SELECT COUNT(*) AS count FROM drafts WHERE user_id = ? AND status != 'archived'")
-      .get(user.id) as { count: number };
-    if (current.count >= settings['projects.max_projects_per_user']) {
-      return Response.json({ ok: false, message: 'You have reached the project limit for your account.' }, { status: 409 });
-    }
-
     const id = randomUUID();
     const root = resolve(process.env.DRAFTS_ROOT ?? './storage/drafts');
     workspacePath = resolve(root, user.id, id);
@@ -53,15 +47,26 @@ export const POST: APIRoute = async ({ request, cookies, url, locals }) => {
     await mkdir(resolve(root, user.id), { recursive: true });
     await mkdir(workspacePath, { recursive: false });
     const now = Math.floor(Date.now() / 1000);
-    db.prepare(`INSERT INTO drafts (id, user_id, title, status, workspace_path, created_at, updated_at, last_activity_at)
-      VALUES (?, ?, ?, 'draft', ?, ?, ?, ?)`)
-      .run(id, user.id, title, workspacePath, now, now, now);
+    const createProject = db.transaction(() => {
+      const current = db.prepare("SELECT COUNT(*) AS count FROM drafts WHERE user_id = ? AND status != 'archived'")
+        .get(user.id) as { count: number };
+      if (current.count >= settings['projects.max_projects_per_user']) {
+        throw new Error('PROJECT_LIMIT_REACHED');
+      }
+      db.prepare(`INSERT INTO drafts (id, user_id, title, status, workspace_path, created_at, updated_at, last_activity_at)
+        VALUES (?, ?, ?, 'draft', ?, ?, ?, ?)`)
+        .run(id, user.id, title, workspacePath, now, now, now);
+    });
+    createProject();
 
     logger.info('project.created', { requestId: locals.requestId, userId: user.id, projectId: id });
     return Response.json({ ok: true, project: { id, title, status: 'draft', created_at: now } }, { status: 201 });
   } catch (error) {
     if (workspacePath) {
       try { await rm(workspacePath, { recursive: true, force: true }); } catch { /* best-effort rollback */ }
+    }
+    if (error instanceof Error && error.message === 'PROJECT_LIMIT_REACHED') {
+      return Response.json({ ok: false, message: 'You have reached the project limit for your account.' }, { status: 409 });
     }
     logger.error('project.create.failed', {
       requestId: locals.requestId,
