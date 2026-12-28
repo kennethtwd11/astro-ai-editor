@@ -18,6 +18,7 @@ const draftCount = user
     <header><a href="/">Astro AI Editor</a><form method="post" action="/api/auth/logout"><button type="submit">Sign out</button></form></header>
     <section><p class="eyebrow">YOUR WORKSPACE</p><h1>Website dashboard</h1><p class="muted">{email}</p>
       <div class="panel"><span class="number">{draftCount}</span><div><strong>Saved drafts</strong><p class="muted">Your website changes stay separate from the live site until you approve them.</p></div></div>
+      {user?.role === 'admin' && <div class="panel"><div><strong>Administration</strong><p class="muted">Configure system security, project limits, and AI defaults.</p></div><a class="tag" href="/admin/settings/">System settings →</a></div>}
       <div class="panel"><div><strong>AI editor</strong><p class="muted">The editing workspace will be enabled after the project connection and AI provider are configured.</p></div><span class="tag">Coming next</span></div>
     </section>
   </main>
