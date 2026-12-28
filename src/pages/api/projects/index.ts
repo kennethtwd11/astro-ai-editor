@@ -54,6 +54,7 @@ export const POST: APIRoute = async ({ request, cookies, url, locals }) => {
       type: 'module',
       version: '1.0.0',
       private: true,
+      engines: { node: '>=22.23.4' },
       scripts: { dev: 'astro dev', build: 'astro build', preview: 'astro preview' },
       dependencies: { astro: '^7.5.3' }
     }, null, 2) + '\n', { flag: 'wx' });
