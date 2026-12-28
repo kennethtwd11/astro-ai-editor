@@ -1,4 +1,6 @@
 ---
+import { getSettings } from '../lib/server/settings';
+const appName = getSettings()['general.app_name'];
 const error = Astro.url.searchParams.get('error');
 const errorMessage = error === 'expired-link' ? 'That sign-in link has expired or was already used. Please sign in again.' : error === 'invalid-link' ? 'That sign-in link is invalid.' : '';
 ---
@@ -7,7 +9,7 @@ const errorMessage = error === 'expired-link' ? 'That sign-in link has expired o
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Sign in to your website editing workspace." />
-    <title>Customer login | Astro AI Editor</title>
+    <title>Customer login | ${appName}</title>
   </head>
   <body>
     <main class="page">
