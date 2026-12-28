@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import db from '../../../lib/server/db';
 import { createOpaqueToken, hashToken, verifyPassword } from '../../../lib/server/auth';
 import { sendMagicLink } from '../../../lib/server/mailer';
@@ -7,10 +7,47 @@ import { logger } from '../../../lib/server/logger';
 
 export const prerender = process.env.GITHUB_PAGES === 'true';
 
-export const POST: APIRoute = async ({ request, url, locals }) => {
+const RATE_WINDOW_SECONDS = 15 * 60;
+const MAX_IP_ATTEMPTS = 20;
+
+function hashClientAddress(address: string): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error('SESSION_SECRET must contain at least 32 characters for IP rate limiting.');
+  }
+  return createHmac('sha256', secret).update(address).digest('hex');
+}
+
+export const POST: APIRoute = async ({ request, url, locals, clientAddress }) => {
   let magicTokenId: string | null = null;
 
   try {
+    const now = Math.floor(Date.now() / 1000);
+    const ipHash = hashClientAddress(clientAddress);
+    const rate = db.prepare(`
+      INSERT INTO auth_ip_rate_limits (ip_hash, window_started_at, attempts, updated_at)
+      VALUES (?, ?, 1, ?)
+      ON CONFLICT(ip_hash) DO UPDATE SET
+        attempts = CASE
+          WHEN auth_ip_rate_limits.window_started_at <= excluded.window_started_at - ? THEN 1
+          ELSE auth_ip_rate_limits.attempts + 1
+        END,
+        window_started_at = CASE
+          WHEN auth_ip_rate_limits.window_started_at <= excluded.window_started_at - ? THEN excluded.window_started_at
+          ELSE auth_ip_rate_limits.window_started_at
+        END,
+        updated_at = excluded.updated_at
+      RETURNING attempts
+    `).get(ipHash, now, now, RATE_WINDOW_SECONDS, RATE_WINDOW_SECONDS) as { attempts: number };
+
+    if (rate.attempts > MAX_IP_ATTEMPTS) {
+      logger.warn('auth.request_link.ip_rate_limited', { requestId: locals.requestId });
+      return Response.json(
+        { ok: false, message: 'Too many sign-in attempts. Please try again in 15 minutes.' },
+        { status: 429, headers: { 'Retry-After': String(RATE_WINDOW_SECONDS) } }
+      );
+    }
+
     const body = await request.json();
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
@@ -24,9 +61,8 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
       return Response.json({ ok: false, message: 'Email or password is incorrect.' }, { status: 401 });
     }
 
-    const now = Math.floor(Date.now() / 1000);
     const recent = db.prepare('SELECT COUNT(*) AS count FROM magic_login_tokens WHERE user_id = ? AND created_at > ?')
-      .get(user.id, now - 15 * 60) as { count: number };
+      .get(user.id, now - RATE_WINDOW_SECONDS) as { count: number };
     if (recent.count >= 5) {
       return Response.json({ ok: false, message: 'Too many requests. Please try again later.' }, { status: 429 });
     }
@@ -34,7 +70,7 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
     const token = createOpaqueToken();
     magicTokenId = randomUUID();
     db.prepare('INSERT INTO magic_login_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(magicTokenId, user.id, hashToken(token), now + 15 * 60, now);
+      .run(magicTokenId, user.id, hashToken(token), now + RATE_WINDOW_SECONDS, now);
     const link = new URL(`${import.meta.env.BASE_URL}api/auth/verify-link`, url.origin);
     link.searchParams.set('token', token);
     await sendMagicLink(email, link.toString());
@@ -54,6 +90,6 @@ export const POST: APIRoute = async ({ request, url, locals }) => {
       requestId: locals.requestId,
       errorType: error instanceof Error ? error.name : 'UnknownError'
     });
-    return Response.json({ ok: false, message: 'Unable to send the sign-in link. Check server email configuration.' }, { status: 503 });
+    return Response.json({ ok: false, message: 'Unable to process the sign-in request. Check server configuration.' }, { status: 503 });
   }
 };
