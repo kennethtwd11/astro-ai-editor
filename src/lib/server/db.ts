@@ -35,6 +35,19 @@ db.exec(`
     created_at INTEGER NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS drafts (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT 'Untitled draft',
+    status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'preview', 'approved', 'published', 'archived')),
+    workspace_path TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    last_activity_at INTEGER NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_drafts_user_id ON drafts(user_id);
+  CREATE INDEX IF NOT EXISTS idx_drafts_activity ON drafts(last_activity_at);
   CREATE INDEX IF NOT EXISTS idx_magic_tokens_user_id ON magic_login_tokens(user_id);
   CREATE INDEX IF NOT EXISTS idx_magic_tokens_expires_at ON magic_login_tokens(expires_at);
   CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
