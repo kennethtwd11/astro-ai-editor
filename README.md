@@ -5,7 +5,7 @@ A separate customer portal for AI-assisted Astro website editing. Customer proje
 ## Current foundation
 
 - Astro 7.5.3 with the Node.js standalone adapter.
-- Node.js 22.12.0 or newer.
+- Node.js 22.23.4 or newer.
 - Static GitHub Pages preview build.
 - SQLite database with users, roles, settings, settings audit history, one-time login tokens, sessions, IP rate limits, and project metadata.
 - Password hashing with Node.js scrypt.
@@ -21,7 +21,7 @@ The AI provider execution, AI file editing, existing-site import, isolated previ
 
 ## Local development
 
-Requires Node.js 22.12.0 or later and a working native build environment for better-sqlite3.
+Requires Node.js 22.23.4 or later and a working native build environment for better-sqlite3.
 
 ~~~bash
 cp .env.example .env
