@@ -12,7 +12,8 @@ export const SETTING_DEFAULTS = {
   'projects.draft_retention_days': 7,
   'ai.provider': 'openai-compatible',
   'ai.model': 'openai/gpt-5.4-mini',
-  'ai.max_output_tokens': 4000
+  'ai.max_output_tokens': 4000,
+  'ai.requests_per_day': 30
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
@@ -26,7 +27,8 @@ const numericRanges: Partial<Record<SettingKey, [number, number]>> = {
   'security.user_magic_link_limit': [1, 20],
   'projects.max_projects_per_user': [1, 100],
   'projects.draft_retention_days': [1, 90],
-  'ai.max_output_tokens': [256, 16000]
+  'ai.max_output_tokens': [256, 16000],
+  'ai.requests_per_day': [1, 200]
 };
 
 export function getSettings(): Settings {
