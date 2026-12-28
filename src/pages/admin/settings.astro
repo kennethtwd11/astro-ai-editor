@@ -1,6 +1,7 @@
 ---
 import { getSessionUser, SESSION_COOKIE } from '../../lib/server/session';
 import { getEnvironmentStatus, getSettings } from '../../lib/server/settings';
+import db from '../../lib/server/db';
 
 export const prerender = process.env.GITHUB_PAGES === 'true';
 const user = getSessionUser(Astro.cookies.get(SESSION_COOKIE)?.value);
@@ -8,6 +9,12 @@ if (!user) return Astro.redirect('/login/');
 if (user.role !== 'admin') return new Response('Administrator access required.', { status: 403 });
 const settings = getSettings();
 const environment = getEnvironmentStatus();
+const auditRows = db.prepare(`
+  SELECT settings_audit.setting_key, settings_audit.previous_value, settings_audit.new_value,
+    settings_audit.created_at, users.email AS changed_by
+  FROM settings_audit LEFT JOIN users ON users.id = settings_audit.updated_by
+  ORDER BY settings_audit.created_at DESC LIMIT 20
+`).all() as { setting_key: string; previous_value: string | null; new_value: string; created_at: number; changed_by: string | null }[];
 ---
 <!doctype html>
 <html lang="en">
@@ -70,6 +77,10 @@ const environment = getEnvironmentStatus();
       </section>
       <div class="actions"><button id="save" type="submit">Save settings</button><span id="message" role="status" aria-live="polite"></span></div>
     </form>
+    <section class="settings-card">
+      <h2>Recent settings changes</h2>
+      {auditRows.length ? <ul class="audit">{auditRows.map((row) => <li><strong>{row.setting_key}</strong><span>{row.previous_value ?? 'Default'} → {row.new_value}</span><small>{row.changed_by ?? 'Unknown administrator'} · {new Date(row.created_at * 1000).toLocaleString()}</small></li>)}</ul> : <p class="hint">No settings changes have been recorded yet.</p>}
+    </section>
     <section class="note"><strong>Protected by design</strong><p>SMTP credentials, AI API keys, SESSION_SECRET, database paths, and the public application URL are environment-level configuration. Publishing approval will remain mandatory and cannot be disabled from this screen.</p></section>
   </main>
 </body>
@@ -108,5 +119,5 @@ const environment = getEnvironmentStatus();
   });
 </script>
 <style>
-:global(*){box-sizing:border-box}:global(body){margin:0;background:#f3f6f3;color:#17251d;font-family:Inter,system-ui,sans-serif}main{max-width:920px;margin:auto;padding:28px 22px 60px}header{display:flex;justify-content:space-between;align-items:center;font-size:.9rem}a{color:#426b53;text-decoration:none}.brand{font-weight:800;color:#176b43}.crumb{color:#829087}.intro{padding:48px 0 20px}.eyebrow{font-size:.7rem;letter-spacing:.14em;color:#39805a;font-weight:750}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:.35rem 0}.intro>p:last-child,.hint,.note p{color:#718077;line-height:1.6}.status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:10px 0 22px}.status{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e0e9e2;border-radius:10px;padding:13px}.status strong,.status small{display:block}.status small{color:#718077;margin-top:3px}.dot{width:9px;height:9px;border-radius:50%;background:#b65b50}.dot.ok{background:#319463}.settings-card,.note{background:#fff;border:1px solid #e0e9e2;border-radius:13px;padding:22px;margin:13px 0}.settings-card h2{font-size:1.05rem;margin:0 0 17px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}label{display:grid;gap:7px;font-size:.86rem;font-weight:650;margin-bottom:12px}input,select{width:100%;min-height:42px;padding:8px 10px;border:1px solid #d7e1d9;border-radius:7px;background:#fff;color:#17251d;font:inherit}.hint{font-size:.8rem;margin:8px 0 0}.actions{display:flex;align-items:center;gap:15px;margin:20px 0}button{border:0;border-radius:8px;background:#176b43;color:#fff;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#message{font-size:.88rem}.success{color:#176b43}.error{color:#a33b32}.note{background:#f8faf8}.note strong{font-size:.9rem}.note p{font-size:.85rem;margin-bottom:0}
+:global(*){box-sizing:border-box}:global(body){margin:0;background:#f3f6f3;color:#17251d;font-family:Inter,system-ui,sans-serif}main{max-width:920px;margin:auto;padding:28px 22px 60px}header{display:flex;justify-content:space-between;align-items:center;font-size:.9rem}a{color:#426b53;text-decoration:none}.brand{font-weight:800;color:#176b43}.crumb{color:#829087}.intro{padding:48px 0 20px}.eyebrow{font-size:.7rem;letter-spacing:.14em;color:#39805a;font-weight:750}h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.04em;margin:.35rem 0}.intro>p:last-child,.hint,.note p{color:#718077;line-height:1.6}.status-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:10px 0 22px}.status{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e0e9e2;border-radius:10px;padding:13px}.status strong,.status small{display:block}.status small{color:#718077;margin-top:3px}.dot{width:9px;height:9px;border-radius:50%;background:#b65b50}.dot.ok{background:#319463}.settings-card,.note{background:#fff;border:1px solid #e0e9e2;border-radius:13px;padding:22px;margin:13px 0}.settings-card h2{font-size:1.05rem;margin:0 0 17px}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}label{display:grid;gap:7px;font-size:.86rem;font-weight:650;margin-bottom:12px}input,select{width:100%;min-height:42px;padding:8px 10px;border:1px solid #d7e1d9;border-radius:7px;background:#fff;color:#17251d;font:inherit}.hint{font-size:.8rem;margin:8px 0 0}.actions{display:flex;align-items:center;gap:15px;margin:20px 0}button{border:0;border-radius:8px;background:#176b43;color:#fff;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#message{font-size:.88rem}.success{color:#176b43}.error{color:#a33b32}.note{background:#f8faf8}.note strong{font-size:.9rem}.note p{font-size:.85rem;margin-bottom:0}.audit{list-style:none;padding:0;margin:0}.audit li{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid #edf1ed}.audit li:last-child{border:0}.audit li span{font-size:.86rem;color:#53645a}.audit li small{font-size:.75rem;color:#849188}
 </style>
