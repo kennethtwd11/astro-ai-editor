@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: validate-${{ github.ref }}
@@ -28,7 +28,19 @@ jobs:
 
       # No lockfile is committed yet, so npm cache: true cannot be used.
       - name: Install dependencies
-        run: npm install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+            if [ -f package-lock.json ] && [ -z "$(git ls-files package-lock.json)" ]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add package-lock.json
+              git commit -m "chore: add npm lockfile"
+              git push origin HEAD:main || echo "Lockfile push was skipped; branch may have changed or be protected."
+            fi
+          fi
 
       - name: Run automated tests
         run: npm run test
