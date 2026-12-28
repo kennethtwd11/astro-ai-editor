@@ -15,6 +15,10 @@ const project = user && projectId
       .get(projectId, user.id) as { id: string; title: string; status: string; workspace_path: string; updated_at: number } | undefined
   : undefined;
 if (user && !project) return new Response('Project not found.', { status: 404 });
+if (user && project) {
+  db.prepare('UPDATE drafts SET last_activity_at = ? WHERE id = ? AND user_id = ?')
+    .run(Math.floor(Date.now() / 1000), project.id, user.id);
+}
 const files = project ? await readEditableProjectFiles(project.workspace_path) : null;
 const proposals = project && user
   ? db.prepare(`SELECT id, file_path, old_content, new_content, status, rolled_back_at, created_at
