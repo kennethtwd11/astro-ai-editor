@@ -5,10 +5,10 @@
   "private": true,
   "scripts": {
     "dev": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs dev --host 0.0.0.0",
-    "build": "astro build",
-    "preview": "astro preview --host 0.0.0.0",
+    "build": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs build",
+    "preview": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs preview --host 0.0.0.0",
     "start": "node --env-file-if-exists=.env ./dist/server/entry.mjs",
-    "check": "astro check",
+    "check": "node --env-file-if-exists=.env ./node_modules/astro/bin/astro.mjs check",
     "create-admin": "node --env-file-if-exists=.env --import tsx scripts/create-admin.ts",
     "prune-drafts": "node --env-file-if-exists=.env --import tsx scripts/prune-drafts.ts",
     "test": "tsx --test test/*.test.ts"
